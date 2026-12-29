@@ -5,13 +5,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NotificationBanner } from '@/components/NotificationBanner';
 import { NotifyProvider } from '@/lib/notify';
 import { StoreProvider, useStore } from '@/lib/store';
+import { StreamProvider } from '@/lib/stream';
 
 function RootStack() {
   const { ready, current, colors } = useStore();
   if (!ready) return null;
   const signedIn = !!current;
   return (
-    <NotifyProvider>
+    <StreamProvider>
+      <NotifyProvider>
       <StatusBar style={colors.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={signedIn}>
@@ -25,7 +27,8 @@ function RootStack() {
         <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />
       </Stack>
       {signedIn && <NotificationBanner />}
-    </NotifyProvider>
+      </NotifyProvider>
+    </StreamProvider>
   );
 }
 

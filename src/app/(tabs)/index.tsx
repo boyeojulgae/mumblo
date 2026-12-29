@@ -11,6 +11,7 @@ import { compareIds, type Feed, type Status } from '@/lib/mastodon';
 import { select } from '@/lib/haptics';
 import { useServerInfo, useServerStats } from '@/lib/server';
 import { useStore } from '@/lib/store';
+import { useStream, useStreamEvents, type StreamName } from '@/lib/stream';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
 
 const FEEDS: { key: Feed; label: string }[] = [
@@ -18,7 +19,9 @@ const FEEDS: { key: Feed; label: string }[] = [
   { key: 'local', label: 'ローカル' },
   { key: 'federated', label: '連合' },
 ];
+// Used only while the live connection is down
 const POLL_MS = 15000;
+const STREAM_FOR: Record<Feed, StreamName> = { home: 'user', local: 'public:local', federated: 'public' };
 
 export default function Home() {
   const insets = useSafeAreaInsets();
@@ -37,6 +40,32 @@ export default function Home() {
 
   const update = useCallback((id: string, fn: (s: Status) => Status) => setStatuses((list) => list.map((s) => patchStatus(s, id, fn))), []);
   const actions = useStatusActions(client, update);
+  const { connected, generation } = useStream();
+  const pendingRef = useRef<Status[]>([]);
+  pendingRef.current = pending;
+
+  // Live: new posts arrive the moment they are posted
+  useStreamEvents(settings.autoRefresh && client ? STREAM_FOR[feed] : null, (e) => {
+    if (e.event === 'update') {
+      try {
+        const s = JSON.parse(e.payload) as Status;
+        if (atTop.current && pendingRef.current.length === 0) setStatuses((list) => (list.some((x) => x.id === s.id) ? list : [s, ...list].slice(0, 300)));
+        else setPending((p) => (p.some((x) => x.id === s.id) ? p : [s, ...p]));
+      } catch {
+        // ignore a broken event
+      }
+    } else if (e.event === 'delete') {
+      setStatuses((list) => list.filter((s) => s.id !== e.payload && s.reblog?.id !== e.payload));
+      setPending((p) => p.filter((s) => s.id !== e.payload));
+    } else if (e.event === 'status.update') {
+      try {
+        const s = JSON.parse(e.payload) as Status;
+        update(s.id, () => s);
+      } catch {
+        // ignore
+      }
+    }
+  });
 
   const load = useCallback(async () => {
     if (!client) return;
@@ -58,7 +87,7 @@ export default function Home() {
 
   // Auto-update: new posts flow in while you are at the top; otherwise they wait behind the "new posts" pill
   useEffect(() => {
-    if (!client || !settings.autoRefresh) return;
+    if (!client || !settings.autoRefresh || connected) return;
     const timer = setInterval(async () => {
       const newest = pending[0]?.id ?? statuses[0]?.id;
       if (!newest) return;
@@ -73,7 +102,25 @@ export default function Home() {
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [client, feed, statuses, pending, settings.autoRefresh]);
+  }, [client, feed, statuses, pending, settings.autoRefresh, connected]);
+
+  // After reconnecting (e.g. coming back to the app), fetch what was posted meanwhile
+  // and hold it behind the "new posts" pill instead of jumping the list
+  const lastGeneration = useRef(generation);
+  useEffect(() => {
+    if (generation === lastGeneration.current) return;
+    lastGeneration.current = generation;
+    const newest = pendingRef.current[0]?.id ?? statuses[0]?.id;
+    if (!client || !newest || !settings.autoRefresh) return;
+    client
+      .timeline(feed, { min_id: newest, limit: 40 })
+      .then((fresh) => {
+        if (fresh.length === 0) return;
+        const sorted = [...fresh].sort((a, b) => compareIds(b.id, a.id));
+        setPending((p) => [...sorted.filter((s) => !p.some((x) => x.id === s.id)), ...p]);
+      })
+      .catch(() => {});
+  }, [generation, client, feed, statuses, settings.autoRefresh]);
 
   const showPending = useCallback(() => {
     setStatuses((list) => [...pending, ...list]);

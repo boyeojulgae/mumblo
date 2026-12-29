@@ -1,5 +1,7 @@
-// Watches for new notifications while the app is open:
-// - shows a small banner at the top when something arrives and you are not on the Notifications tab
+// Watches for notifications while the app is open:
+// - a banner slides down when a notification arrives live (over streaming) while
+//   you are not on the Notifications tab. Notifications that came in while the app
+//   was closed or in the background never pop up; they only light the dot.
 // - tells the tab bar whether there is anything unread (the blinking dot)
 //
 // The read position is the server's notifications marker, so reading on the web also clears the dot.
@@ -11,8 +13,10 @@ import { AppState } from 'react-native';
 import { tap } from './haptics';
 import { compareIds, type Notification } from './mastodon';
 import { useStore } from './store';
+import { useStream, useStreamEvents } from './stream';
 
-const POLL_MS = 20000;
+// Only used while streaming is not connected
+const FALLBACK_POLL_MS = 30000;
 
 type NotifyState = {
   unread: boolean;
@@ -23,14 +27,16 @@ type NotifyState = {
 
 const NotifyContext = createContext<NotifyState>({ unread: false, banner: null, dismissBanner: () => {}, markAllRead: () => {} });
 
+const newer = (a: string | null, b: string) => (a === null || compareIds(b, a) > 0 ? b : a);
+
 export function NotifyProvider({ children }: { children: ReactNode }) {
   const { client, settings, current } = useStore();
+  const { connected, generation } = useStream();
   const pathname = usePathname();
   const onNotifications = pathname === '/notifications';
   const [latestId, setLatestId] = useState<string | null>(null);
   const [readId, setReadId] = useState<string | null>(null);
   const [banner, setBanner] = useState<Notification | null>(null);
-  const seen = useRef<string | null>(null);
   const onNotificationsRef = useRef(onNotifications);
   onNotificationsRef.current = onNotifications;
 
@@ -39,33 +45,44 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
     setLatestId(null);
     setReadId(null);
     setBanner(null);
-    seen.current = null;
   }, [current?.key]);
 
-  const poll = useCallback(async () => {
+  // Catch up quietly: when the app opens, after reconnecting, and now and then if streaming is down
+  const catchUp = useCallback(async () => {
     if (!client || AppState.currentState !== 'active') return;
     try {
-      const [list, marker] = await Promise.all([client.latestNotifications(10), readId === null ? client.notificationMarker() : Promise.resolve(readId)]);
-      if (readId === null) setReadId(marker ?? '0');
-      const newest = list[0];
-      if (!newest) return;
-      setLatestId(newest.id);
-      // The first poll only learns where we are; later polls announce what is new
-      if (seen.current !== null && compareIds(newest.id, seen.current) > 0 && !onNotificationsRef.current && settings.inAppBanner) {
-        setBanner(newest);
-        tap();
-      }
-      seen.current = newest.id;
+      const [list, marker] = await Promise.all([client.latestNotifications(1), client.notificationMarker()]);
+      setReadId((r) => (marker ? newer(r, marker) : r ?? '0'));
+      if (list[0]) setLatestId((l) => newer(l, list[0].id));
     } catch {
-      // try again next time
+      // try again later
     }
-  }, [client, readId, settings.inAppBanner]);
+  }, [client]);
 
   useEffect(() => {
-    poll();
-    const timer = setInterval(poll, POLL_MS);
+    catchUp();
+  }, [catchUp, generation]);
+
+  useEffect(() => {
+    if (connected) return;
+    const timer = setInterval(catchUp, FALLBACK_POLL_MS);
     return () => clearInterval(timer);
-  }, [poll]);
+  }, [connected, catchUp]);
+
+  // Live notifications: the only ones that pop up
+  useStreamEvents(client ? 'user' : null, (e) => {
+    if (e.event !== 'notification') return;
+    let n: Notification;
+    try {
+      n = JSON.parse(e.payload) as Notification;
+    } catch {
+      return;
+    }
+    setLatestId((l) => newer(l, n.id));
+    if (onNotificationsRef.current || !settings.inAppBanner || AppState.currentState !== 'active') return;
+    setBanner(n);
+    tap();
+  });
 
   const markAllRead = useCallback(() => {
     if (!client || !latestId) return;

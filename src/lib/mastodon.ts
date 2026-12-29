@@ -99,7 +99,7 @@ export type ServerStats = {
   } | null;
 };
 
-export type Instance = { domain: string; title: string; version: string };
+export type Instance = { domain: string; title: string; version: string; configuration?: { urls?: { streaming?: string } } };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -221,6 +221,19 @@ export class Client {
 
   instance() {
     return this.request<Instance>('GET', '/api/v2/instance');
+  }
+
+  // Opens the streaming API (the same live connection the web UI uses).
+  // The token goes in the WebSocket protocol header rather than the URL.
+  async openStream(): Promise<WebSocket> {
+    let base = `wss://${this.domain}`;
+    try {
+      const streaming = (await this.instance()).configuration?.urls?.streaming;
+      if (streaming) base = streaming.replace(/\/$/, '');
+    } catch {
+      // fall back to the server's own address
+    }
+    return new WebSocket(`${base}/api/v1/streaming`, this.token);
   }
 }
 
