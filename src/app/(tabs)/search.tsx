@@ -1,13 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Boyeo } from '@/components/Boyeo';
 import { ReactionPicker } from '@/components/ReactionPicker';
-import { StatusCard } from '@/components/StatusCard';
+import { StatusCard, openProfile } from '@/components/StatusCard';
 import { select } from '@/lib/haptics';
 import type { Account, SearchResults, Status, Tag } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
@@ -68,7 +67,7 @@ export default function Search() {
     if (item.account) {
       const a = item.account;
       return (
-        <Pressable onPress={() => WebBrowser.openBrowserAsync(a.url)} style={[styles.row, { borderBottomColor: colors.line }]}>
+        <Pressable onPress={() => openProfile(a.id)} style={[styles.row, { borderBottomColor: colors.line }]}>
           <Image source={a.avatar_static} style={styles.avatar} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>

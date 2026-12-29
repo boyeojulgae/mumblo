@@ -1,6 +1,7 @@
+import { openProfile } from '@/components/StatusCard';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServerRings } from '@/components/ServerRings';
@@ -64,7 +65,9 @@ export default function Notifications() {
         <View style={styles.body}>
           <View style={styles.avatars}>
             {people.slice(0, 6).map((p) => (
-              <Image key={p.id} source={p.avatar_static} style={styles.avatar} />
+              <Pressable key={p.id} onPress={() => openProfile(p.id)} hitSlop={3}>
+                <Image source={p.avatar_static} style={styles.avatar} />
+              </Pressable>
             ))}
             <Text style={[styles.time, { color: colors.muted }]}>{item.latest_page_notification_at ? relativeTime(item.latest_page_notification_at) : ''}</Text>
           </View>

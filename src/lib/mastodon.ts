@@ -10,9 +10,20 @@ export type Account = {
   display_name: string;
   avatar: string;
   avatar_static: string;
+  header?: string;
+  header_static?: string;
+  note?: string;
   url: string;
   emojis: Emoji[];
+  bot?: boolean;
+  locked?: boolean;
+  followers_count?: number;
+  following_count?: number;
+  statuses_count?: number;
+  fields?: { name: string; value: string; verified_at: string | null }[];
 };
+
+export type Relationship = { id: string; following: boolean; followed_by: boolean; requested: boolean; blocking: boolean; muting: boolean };
 
 export type MediaAttachment = {
   id: string;
@@ -116,7 +127,7 @@ export class Client {
     const res = await fetch(`https://${this.domain}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${this.token}`,
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
         Accept: 'application/json',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
@@ -153,6 +164,35 @@ export class Client {
     const q = new URLSearchParams({ limit: '30', expand_accounts: 'full' });
     if (params.max_id) q.set('max_id', params.max_id);
     return this.request<GroupedNotifications>('GET', `/api/v2/notifications?${q}`);
+  }
+
+  account(id: string) {
+    return this.request<Account>('GET', `/api/v1/accounts/${id}`);
+  }
+
+  lookupAccount(acct: string) {
+    return this.request<Account>('GET', `/api/v1/accounts/lookup?acct=${encodeURIComponent(acct)}`);
+  }
+
+  accountStatuses(id: string, params: { max_id?: string; exclude_replies?: boolean; only_media?: boolean } = {}) {
+    const q = new URLSearchParams({ limit: '30' });
+    if (params.max_id) q.set('max_id', params.max_id);
+    if (params.exclude_replies) q.set('exclude_replies', 'true');
+    if (params.only_media) q.set('only_media', 'true');
+    return this.request<Status[]>('GET', `/api/v1/accounts/${id}/statuses?${q}`);
+  }
+
+  async relationship(id: string) {
+    const list = await this.request<Relationship[]>('GET', `/api/v1/accounts/relationships?id[]=${id}`);
+    return list[0] ?? null;
+  }
+
+  follow(id: string) {
+    return this.request<Relationship>('POST', `/api/v1/accounts/${id}/follow`);
+  }
+
+  unfollow(id: string) {
+    return this.request<Relationship>('POST', `/api/v1/accounts/${id}/unfollow`);
   }
 
   latestNotifications(limit = 10) {

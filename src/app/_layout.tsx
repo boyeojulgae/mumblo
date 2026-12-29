@@ -23,6 +23,7 @@ function RootStack() {
           <Stack.Screen name="accounts" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.55, 0.9], sheetGrabberVisible: true }} />
           <Stack.Screen name="server" />
           <Stack.Screen name="tag/[name]" />
+          <Stack.Screen name="profile/[id]" />
           <Stack.Screen name="game" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />

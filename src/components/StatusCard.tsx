@@ -8,6 +8,8 @@ import { htmlToText, relativeTime, type Reaction, type Status } from '@/lib/mast
 import { TEXT_SCALE, useStore } from '@/lib/store';
 import type { Palette } from '@/lib/theme';
 
+export const openProfile = (id: string) => router.push({ pathname: '/profile/[id]', params: { id } });
+
 const ICONS = {
   reply: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z',
   boost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
@@ -62,7 +64,9 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
         </Text>
       )}
       <View style={styles.row}>
-        <Image source={a.avatar_static} style={styles.avatar} />
+        <Pressable onPress={() => openProfile(a.id)} hitSlop={4} accessibilityLabel={`${a.display_name || a.username} のプロフィール`}>
+          <Image source={a.avatar_static} style={styles.avatar} />
+        </Pressable>
         <View style={styles.body}>
           <View style={styles.header}>
             <Text style={[styles.name, { color: colors.text, fontSize: 15 * scale }]} numberOfLines={1}>

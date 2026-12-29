@@ -71,9 +71,7 @@ export default function Compose() {
           <Text style={{ color: colors.accentText, fontSize: 15 }}>キャンセル</Text>
         </Pressable>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{replyTo ? '返信' : '新しい投稿'}</Text>
-        <Pressable onPress={send} disabled={!canSend} hitSlop={8} style={{ width: 80, alignItems: 'flex-end' }} accessibilityLabel="投稿する">
-          <Text style={{ color: colors.accentText, fontSize: 15, fontWeight: '700', opacity: canSend ? 1 : 0.4 }}>投稿</Text>
-        </Pressable>
+        <View style={{ width: 80 }} />
       </View>
 
       <View style={styles.body}>
