@@ -68,6 +68,19 @@ export type GroupedNotifications = {
   notification_groups: NotificationGroup[];
 };
 
+export type Notification = {
+  id: string;
+  type: string;
+  created_at: string;
+  account: Account;
+  status?: Status | null;
+  // Boyeodon: the emoji attached to a favourite
+  reaction?: { account_id: string; name: string; url?: string; static_url?: string };
+};
+
+export type Tag = { name: string; url: string; history?: { day: string; uses: string; accounts: string }[] };
+export type SearchResults = { accounts: Account[]; statuses: Status[]; hashtags: Tag[] };
+
 export type ServerStats = {
   sampled_at: string;
   cpu: { cores: number; usage_percent: number } | null;
@@ -142,6 +155,32 @@ export class Client {
     return this.request<GroupedNotifications>('GET', `/api/v2/notifications?${q}`);
   }
 
+  latestNotifications(limit = 10) {
+    return this.request<Notification[]>('GET', `/api/v1/notifications?limit=${limit}`);
+  }
+
+  // Where the user stopped reading (shared with the web UI and other apps)
+  async notificationMarker(): Promise<string | null> {
+    const res = await this.request<{ notifications?: { last_read_id: string } }>('GET', '/api/v1/markers?timeline[]=notifications');
+    return res.notifications?.last_read_id ?? null;
+  }
+
+  setNotificationMarker(lastReadId: string) {
+    return this.request<unknown>('POST', '/api/v1/markers', { notifications: { last_read_id: lastReadId } });
+  }
+
+  search(q: string, type?: 'accounts' | 'statuses' | 'hashtags') {
+    const params = new URLSearchParams({ q, resolve: 'true', limit: '20' });
+    if (type) params.set('type', type);
+    return this.request<SearchResults>('GET', `/api/v2/search?${params}`);
+  }
+
+  tagTimeline(tag: string, params: { max_id?: string } = {}) {
+    const q = new URLSearchParams({ limit: '30' });
+    if (params.max_id) q.set('max_id', params.max_id);
+    return this.request<Status[]>('GET', `/api/v1/timelines/tag/${encodeURIComponent(tag)}?${q}`);
+  }
+
   post(status: string, options: { spoiler_text?: string; visibility?: Status['visibility']; in_reply_to_id?: string } = {}) {
     return this.request<Status>('POST', '/api/v1/statuses', { status, ...options });
   }
@@ -200,6 +239,11 @@ export function canSendReactions(version: string | undefined) {
   if (!v) return false;
   const [major, minor, patch] = v.split('.').map(Number);
   return major > 1 || (major === 1 && (minor > 0 || patch >= 1));
+}
+
+// Newer Mastodon ids sort as longer, then larger strings
+export function compareIds(a: string, b: string) {
+  return a.length - b.length || (a > b ? 1 : a < b ? -1 : 0);
 }
 
 // Mastodon sends HTML; turn it into plain text for display

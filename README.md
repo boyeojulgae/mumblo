@@ -12,11 +12,14 @@
 - Post button and account button on the side your thumb prefers
 - Light and dark themes
 - Server stats (CPU, memory, disk, jobs) for Boyeodon admins
+- Search for accounts, hashtags and posts, with hashtag timelines
+- A banner and a blinking dot when notifications arrive while the app is open
+- Haptic feedback on the post button, sending and reactions
 - A small hidden game
 
 ## Status
 
-Early preview (0.1). Search, media upload, swipe actions, widgets and the share sheet are not there yet.
+Early preview (0.2). Media upload, profiles, swipe actions, widgets, the share sheet and English are not there yet.
 
 ## Develop
 

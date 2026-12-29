@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { failure, success } from '@/lib/haptics';
 import type { Status } from '@/lib/mastodon';
 import { useStore } from '@/lib/store';
 
@@ -17,11 +18,11 @@ const VISIBILITY: [Status['visibility'], string][] = [
 
 export default function Compose() {
   const insets = useSafeAreaInsets();
-  const { client, colors, current } = useStore();
+  const { client, colors, current, settings } = useStore();
   const { replyTo, replyAcct } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string }>();
   const [text, setText] = useState(replyAcct ? `@${replyAcct} ` : '');
   const [cw, setCw] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<Status['visibility']>('public');
+  const [visibility, setVisibility] = useState<Status['visibility']>(settings.defaultVisibility);
   const [busy, setBusy] = useState(false);
   const left = LIMIT - text.length - (cw?.length ?? 0);
 
@@ -46,8 +47,10 @@ export default function Compose() {
     setBusy(true);
     try {
       await client.post(text, { visibility, spoiler_text: cw ?? undefined, in_reply_to_id: replyTo });
+      success();
       router.back();
     } catch (e) {
+      failure();
       Alert.alert('投稿できませんでした', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);

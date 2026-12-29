@@ -7,7 +7,8 @@ import { ReactionPicker } from '@/components/ReactionPicker';
 import { ServerRings } from '@/components/ServerRings';
 import { StatusCard } from '@/components/StatusCard';
 import { onTabReselect } from '@/lib/events';
-import type { Feed, Status } from '@/lib/mastodon';
+import { compareIds, type Feed, type Status } from '@/lib/mastodon';
+import { select } from '@/lib/haptics';
 import { useServerInfo, useServerStats } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
@@ -57,14 +58,14 @@ export default function Home() {
 
   // Auto-update: new posts flow in while you are at the top; otherwise they wait behind the "new posts" pill
   useEffect(() => {
-    if (!client) return;
+    if (!client || !settings.autoRefresh) return;
     const timer = setInterval(async () => {
       const newest = pending[0]?.id ?? statuses[0]?.id;
       if (!newest) return;
       try {
         const fresh = await client.timeline(feed, { min_id: newest, limit: 40 });
         if (fresh.length === 0) return;
-        const sorted = [...fresh].sort((a, b) => b.id.length - a.id.length || (b.id > a.id ? 1 : -1));
+        const sorted = [...fresh].sort((a, b) => compareIds(b.id, a.id));
         if (atTop.current && pending.length === 0) setStatuses((list) => [...sorted, ...list].slice(0, 300));
         else setPending((p) => [...sorted, ...p]);
       } catch {
@@ -72,7 +73,7 @@ export default function Home() {
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [client, feed, statuses, pending]);
+  }, [client, feed, statuses, pending, settings.autoRefresh]);
 
   const showPending = useCallback(() => {
     setStatuses((list) => [...pending, ...list]);
@@ -96,13 +97,7 @@ export default function Home() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>{FEEDS.find((f) => f.key === feed)?.label}</Text>
-          <View style={styles.live}>
-            <View style={[styles.dot, { backgroundColor: colors.accent }]} />
-            <Text style={[styles.liveText, { color: colors.accentText }]}>自動で更新中</Text>
-          </View>
-        </View>
+        <Text style={[styles.title, { color: colors.text, flex: 1 }]}>{FEEDS.find((f) => f.key === feed)?.label}</Text>
         <ServerRings stats={stats} colors={colors} />
       </View>
 
@@ -118,7 +113,7 @@ export default function Home() {
         ) : (
           <FlatList
             ref={listRef}
-            data={statuses}
+            data={settings.showBoosts ? statuses : statuses.filter((s) => !s.reblog)}
             keyExtractor={(s) => s.id}
             renderItem={({ item }) => <StatusCard status={item} colors={colors} onFavourite={actions.favourite} onBoost={actions.boost} onBookmark={actions.bookmark} onLongPress={setPicking} />}
             onScroll={(e) => (atTop.current = e.nativeEvent.contentOffset.y < 40)}
@@ -137,7 +132,7 @@ export default function Home() {
         {FEEDS.map((f) => {
           const on = f.key === feed;
           return (
-            <Pressable key={f.key} onPress={() => setFeed(f.key)} accessibilityState={{ selected: on }} style={[styles.feed, on && { backgroundColor: colors.raised }]}>
+            <Pressable key={f.key} onPress={() => (select(), setFeed(f.key))} accessibilityState={{ selected: on }} style={[styles.feed, on && { backgroundColor: colors.raised }]}>
               <Text style={[styles.feedText, { color: on ? colors.accentText : colors.muted, fontWeight: on ? '700' : '600' }]}>{f.label}</Text>
             </Pressable>
           );
@@ -166,9 +161,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 24, fontWeight: '700' },
-  live: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  liveText: { fontSize: 11, fontWeight: '600' },
   pill: { position: 'absolute', zIndex: 2, alignSelf: 'center', top: 110, height: 34, paddingHorizontal: 16, borderRadius: 17, justifyContent: 'center' },
   pillText: { fontSize: 13, fontWeight: '600' },
   empty: { textAlign: 'center', marginTop: 40 },

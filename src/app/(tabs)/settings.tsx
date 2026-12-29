@@ -3,9 +3,10 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useRef, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { select } from '@/lib/haptics';
 import { useServerInfo } from '@/lib/server';
 import { useStore, type Settings } from '@/lib/store';
 import { ACCENTS, type Palette } from '@/lib/theme';
@@ -28,11 +29,23 @@ function Segment<T extends string>({ label, value, options, onChange, colors }: 
       <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
       <View style={[styles.segment, { backgroundColor: colors.surface }]}>
         {options.map(([v, text]) => (
-          <Pressable key={v} onPress={() => onChange(v)} accessibilityState={{ selected: v === value }} style={[styles.segmentItem, v === value && { backgroundColor: colors.raised }]}>
+          <Pressable key={v} onPress={() => (select(), onChange(v))} accessibilityState={{ selected: v === value }} style={[styles.segmentItem, v === value && { backgroundColor: colors.raised }]}>
             <Text style={{ fontSize: 12, fontWeight: v === value ? '700' : '500', color: v === value ? colors.accentText : colors.muted }}>{text}</Text>
           </Pressable>
         ))}
       </View>
+    </View>
+  );
+}
+
+function Toggle({ label, hint, value, onChange, colors }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; colors: Palette }) {
+  return (
+    <View style={[styles.row, { borderBottomColor: colors.line }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
+        {hint && <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{hint}</Text>}
+      </View>
+      <Switch value={value} onValueChange={(v) => (select(), onChange(v))} trackColor={{ true: colors.accent }} accessibilityLabel={label} />
     </View>
   );
 }
@@ -88,6 +101,7 @@ export default function SettingsScreen() {
         <Segment label="投稿ボタンの位置" value={settings.composeSide} options={[['right', '右下'], ['left', '左下']]} onChange={set('composeSide')} colors={colors} />
         <Segment label="アカウントボタンの位置" value={settings.accountSide} options={[['right', '右端'], ['left', '左端']]} onChange={set('accountSide')} colors={colors} />
         <Segment label="最初に開くタイムライン" value={settings.defaultFeed} options={[['home', 'ホーム'], ['local', 'ローカル'], ['federated', '連合']]} onChange={set('defaultFeed')} colors={colors} />
+        <Toggle label="押したときに軽く振動する" hint="投稿ボタン、送信、リアクション、タブの切り替え" value={settings.haptics} onChange={set('haptics')} colors={colors} />
       </Group>
 
       <Group title="表示" colors={colors} note="色はアカウントごとに保存します。">
@@ -96,10 +110,27 @@ export default function SettingsScreen() {
           <Text style={[styles.rowLabel, { color: colors.text }]}>このアカウントの色</Text>
           <View style={styles.swatches}>
             {ACCENTS.map((c) => (
-              <Pressable key={c} accessibilityLabel={`色 ${c}`} accessibilityState={{ selected: current?.color === c }} onPress={() => current && setAccountColor(current.key, c)} style={[styles.swatch, { backgroundColor: c }, current?.color === c && { borderWidth: 3, borderColor: colors.text }]} />
+              <Pressable key={c} accessibilityLabel={`色 ${c}`} accessibilityState={{ selected: current?.color === c }} onPress={() => current && (select(), setAccountColor(current.key, c))} style={[styles.swatch, { backgroundColor: c }, current?.color === c && { borderWidth: 3, borderColor: colors.text }]} />
             ))}
           </View>
         </View>
+        <Segment label="文字の大きさ" value={settings.textSize} options={[['small', '小'], ['normal', '標準'], ['large', '大']]} onChange={set('textSize')} colors={colors} />
+        <Segment label="センシティブな画像" value={settings.sensitiveMedia} options={[['blur', 'ぼかす'], ['show', '表示する']]} onChange={set('sensitiveMedia')} colors={colors} />
+      </Group>
+
+      <Group title="タイムライン" colors={colors}>
+        <Toggle label="自動で更新" hint="新しい投稿が流れてきます。読んでいる途中は「新しい投稿」で知らせます" value={settings.autoRefresh} onChange={set('autoRefresh')} colors={colors} />
+        <Toggle label="ブーストを表示" value={settings.showBoosts} onChange={set('showBoosts')} colors={colors} />
+        <Toggle label="Misskey のリアクションを表示" hint="絵文字ごとの数を投稿の下に出します" value={settings.showReactions} onChange={set('showReactions')} colors={colors} />
+      </Group>
+
+      <Group title="投稿" colors={colors}>
+        <Segment label="最初の公開範囲" value={settings.defaultVisibility} options={[['public', '公開'], ['unlisted', '未収載'], ['private', 'フォロワー']]} onChange={set('defaultVisibility')} colors={colors} />
+      </Group>
+
+      <Group title="通知" colors={colors} note="今はプッシュ通知を使えないので、Mumblo を開いているあいだだけ知らせます。">
+        <Toggle label="画面の上に知らせる" hint="通知タブ以外を見ているときに届いたら" value={settings.inAppBanner} onChange={set('inAppBanner')} colors={colors} />
+        <Toggle label="未読があるとき通知タブに ● を出す" value={settings.unreadDot} onChange={set('unreadDot')} colors={colors} />
       </Group>
 
       {server?.boyeodon && (
@@ -108,11 +139,10 @@ export default function SettingsScreen() {
         </Group>
       )}
 
-      <Group title="このアプリについて" colors={colors}>
-        <Link label="不具合を報告" onPress={reportBug} colors={colors} />
-        <Link label="ソースコード" onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" />
+      <Group title="アカウント" colors={colors}>
+        <Link label="アカウントの切り替え・追加" onPress={() => router.push('/accounts')} colors={colors} />
         <Link
-          label="ログアウト"
+          label="このアカウントからログアウト"
           danger
           colors={colors}
           value=""
@@ -124,6 +154,12 @@ export default function SettingsScreen() {
             ])
           }
         />
+      </Group>
+
+      <Group title="このアプリについて" colors={colors}>
+        <Link label="不具合を報告" onPress={reportBug} colors={colors} />
+        <Link label="ソースコード" onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" />
+        <Link label="ライセンス" onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" />
       </Group>
 
       <Pressable onPress={tapVersion} hitSlop={10}>

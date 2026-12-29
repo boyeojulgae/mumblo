@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { htmlToText, relativeTime, type Reaction, type Status } from '@/lib/mastodon';
+import { TEXT_SCALE, useStore } from '@/lib/store';
 import type { Palette } from '@/lib/theme';
 
 const ICONS = {
@@ -41,13 +42,16 @@ type Props = {
 };
 
 export const StatusCard = memo(function StatusCard({ status: wrapper, colors, onFavourite, onBoost, onBookmark, onLongPress }: Props) {
+  const { settings } = useStore();
+  const scale = TEXT_SCALE[settings.textSize];
   const status = wrapper.reblog ?? wrapper;
   const a = status.account;
   const text = htmlToText(status.content);
   const reactions = status.reactions ?? [];
   const myReaction = status.my_reaction?.name;
   // Remote posts have no reaction counts; still show the user's own reaction
-  const shown = reactions.length > 0 ? reactions : myReaction ? [{ name: myReaction, count: 1, url: status.my_reaction?.url }] : [];
+  const shownAll = reactions.length > 0 ? reactions : myReaction ? [{ name: myReaction, count: 1, url: status.my_reaction?.url }] : [];
+  const shown = settings.showReactions ? shownAll : [];
   const media = status.media_attachments.filter((m) => m.type === 'image' || m.type === 'gifv');
 
   return (
@@ -61,7 +65,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
         <Image source={a.avatar_static} style={styles.avatar} />
         <View style={styles.body}>
           <View style={styles.header}>
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+            <Text style={[styles.name, { color: colors.text, fontSize: 15 * scale }]} numberOfLines={1}>
               {a.display_name || a.username}
             </Text>
             <Text style={[styles.handle, { color: colors.muted }]} numberOfLines={1}>
@@ -71,7 +75,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
           </View>
           {status.spoiler_text ? <Text style={[styles.cw, { color: colors.accentText }]}>⚠ {status.spoiler_text}</Text> : null}
           {text ? (
-            <Text style={[styles.text, { color: colors.text }]} selectable>
+            <Text style={[styles.text, { color: colors.text, fontSize: 15 * scale, lineHeight: 23 * scale }]} selectable>
               {text}
             </Text>
           ) : null}
@@ -83,7 +87,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
                   source={m.preview_url ?? m.url}
                   style={[styles.media, { backgroundColor: colors.media, width: media.length === 1 ? '100%' : '49%' }]}
                   contentFit="cover"
-                  blurRadius={status.sensitive ? 40 : 0}
+                  blurRadius={status.sensitive && settings.sensitiveMedia === 'blur' ? 40 : 0}
                   accessibilityLabel={m.description ?? '画像'}
                 />
               ))}

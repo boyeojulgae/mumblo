@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
 import { rememberReaction } from '@/components/ReactionPicker';
+import { tap } from './haptics';
 import type { Client, Status } from './mastodon';
 
 type Update = (id: string, fn: (s: Status) => Status) => void;
@@ -21,6 +22,7 @@ export function useStatusActions(client: Client | null, update: Update) {
     async (target: Status, optimistic: (s: Status) => Status, call: () => Promise<Status>) => {
       if (!client) return;
       const before = target;
+      tap();
       update(target.id, optimistic);
       try {
         const fresh = await call();

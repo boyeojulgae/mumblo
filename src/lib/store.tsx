@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useColorScheme } from 'react-native';
 
 import { revokeToken, signIn } from './auth';
+import { setHapticsEnabled } from './haptics';
 import { Client, type Feed } from './mastodon';
 import { nextAccentColor, palette, type Palette } from './theme';
 
@@ -28,9 +29,35 @@ export type Settings = {
   accountSide: 'right' | 'left';
   defaultFeed: Feed;
   confirmMissingAlt: boolean;
+  textSize: 'small' | 'normal' | 'large';
+  sensitiveMedia: 'blur' | 'show';
+  showBoosts: boolean;
+  showReactions: boolean;
+  autoRefresh: boolean;
+  defaultVisibility: 'public' | 'unlisted' | 'private';
+  inAppBanner: boolean;
+  unreadDot: boolean;
+  haptics: boolean;
 };
 
-const DEFAULT_SETTINGS: Settings = { theme: 'auto', composeSide: 'right', accountSide: 'right', defaultFeed: 'home', confirmMissingAlt: true };
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'auto',
+  composeSide: 'right',
+  accountSide: 'right',
+  defaultFeed: 'home',
+  confirmMissingAlt: true,
+  textSize: 'normal',
+  sensitiveMedia: 'blur',
+  showBoosts: true,
+  showReactions: true,
+  autoRefresh: true,
+  defaultVisibility: 'public',
+  inAppBanner: true,
+  unreadDot: true,
+  haptics: true,
+};
+
+export const TEXT_SCALE: Record<Settings['textSize'], number> = { small: 0.9, normal: 1, large: 1.15 };
 
 const ACCOUNTS_KEY = 'mumblo.accounts';
 const CURRENT_KEY = 'mumblo.current';
@@ -148,6 +175,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [settings],
   );
+
+  useEffect(() => setHapticsEnabled(settings.haptics), [settings.haptics]);
 
   const current = accounts.find((a) => a.key === currentKey) ?? null;
   const client = useMemo(() => (current && token ? new Client(current.domain, token) : null), [current, token]);
