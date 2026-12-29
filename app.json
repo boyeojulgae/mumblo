@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mumblo",
     "slug": "mumblo",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -25,7 +25,14 @@
       "expo-router",
       "expo-web-browser",
       "expo-secure-store",
-      "expo-image"
+      "expo-image",
+      "expo-audio",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Mumblo のロックを解除するために Face ID を使います。"
+        }
+      ]
     ],
     "scheme": "mumblo",
     "experiments": {

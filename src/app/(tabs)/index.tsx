@@ -40,6 +40,7 @@ export default function Home() {
 
   // UI test builds (CI only): open the screen under test straight away
   useEffect(() => {
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'settings') setTimeout(() => router.navigate('/settings'), 500);
     if (process.env.EXPO_PUBLIC_UI_TEST === 'compose') setTimeout(() => router.push('/compose'), 500);
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('profile')) setTimeout(() => router.push({ pathname: '/profile/[id]', params: { id: '13179' } }), 500);
   }, []);

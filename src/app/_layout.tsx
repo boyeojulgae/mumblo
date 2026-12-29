@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationBanner } from '@/components/NotificationBanner';
+import { LockGate } from '@/lib/lock';
 import { NotifyProvider } from '@/lib/notify';
 import { StoreProvider, useStore } from '@/lib/store';
 import { StreamProvider } from '@/lib/stream';
@@ -13,6 +14,7 @@ function RootStack() {
   // UI test builds (CI only) open screens without signing in
   const signedIn = !!current || !!process.env.EXPO_PUBLIC_UI_TEST;
   return (
+    <LockGate>
     <StreamProvider>
       <NotifyProvider>
       <StatusBar style={colors.dark ? 'light' : 'dark'} />
@@ -31,6 +33,7 @@ function RootStack() {
       {signedIn && <NotificationBanner />}
       </NotifyProvider>
     </StreamProvider>
+    </LockGate>
   );
 }
 

@@ -2,11 +2,13 @@ import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { select } from '@/lib/haptics';
+import { authenticate, biometricLabel } from '@/lib/lock';
+import { playSound, SOUNDS } from '@/lib/sounds';
 import { useServerInfo } from '@/lib/server';
 import { useStore, type Settings } from '@/lib/store';
 import { ACCENTS, type Palette } from '@/lib/theme';
@@ -64,6 +66,10 @@ export default function SettingsScreen() {
   const { colors, settings, updateSettings, current, client, setAccountColor, removeAccount } = useStore();
   const server = useServerInfo(client);
   const taps = useRef<number[]>([]);
+  const [bioLabel, setBioLabel] = useState('Face ID');
+  useEffect(() => {
+    biometricLabel().then(setBioLabel);
+  }, []);
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => updateSettings({ [k]: v } as Partial<Settings>);
   const version = Constants.expoConfig?.version ?? '';
 
@@ -130,7 +136,35 @@ export default function SettingsScreen() {
 
       <Group title="通知" colors={colors} note="今はプッシュ通知を使えないので、Mumblo を開いているあいだだけ知らせます。">
         <Toggle label="画面の上に知らせる" hint="通知タブ以外を見ているときに届いたら" value={settings.inAppBanner} onChange={set('inAppBanner')} colors={colors} />
+        <View style={[styles.row, { borderBottomColor: colors.line, flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
+          <View>
+            <Text style={[styles.rowLabel, { color: colors.text }]}>知らせるときの音</Text>
+            <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>iPhone が消音のときは鳴りません。押すと試しに鳴ります</Text>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {SOUNDS.map((s) => {
+              const on = settings.notifySound === s.key;
+              return (
+                <Pressable key={s.key} accessibilityState={{ selected: on }} onPress={() => (select(), set('notifySound')(s.key), playSound(s.key))} style={[styles.soundChip, { borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : 'transparent' }]}>
+                  <Text style={{ color: on ? colors.accentText : colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{s.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         <Toggle label="未読があるとき通知タブに ● を出す" value={settings.unreadDot} onChange={set('unreadDot')} colors={colors} />
+      </Group>
+
+      <Group title="セキュリティ" colors={colors} note="オンにすると、Mumblo を開くたびとほかのアプリから戻るたびに確認します。">
+        <Toggle
+          label={`${bioLabel} でロックする`}
+          value={settings.faceIdLock}
+          onChange={async (v) => {
+            // Make sure it works before turning it on or off
+            if (await authenticate(v ? `${bioLabel} でのロックをオンにする` : `${bioLabel} でのロックをオフにする`)) set('faceIdLock')(v);
+          }}
+          colors={colors}
+        />
       </Group>
 
       {server?.boyeodon && (
@@ -170,6 +204,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  soundChip: { paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 28, fontWeight: '700', marginBottom: 12 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18 },
   avatar: { width: 44, height: 44, borderRadius: 12 },

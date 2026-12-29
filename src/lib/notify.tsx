@@ -1,3 +1,4 @@
+import { playSound } from '@/lib/sounds';
 // Watches for notifications while the app is open:
 // - a banner slides down when a notification arrives live (over streaming) while
 //   you are not on the Notifications tab. Notifications that came in while the app
@@ -82,6 +83,7 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
     if (onNotificationsRef.current || !settings.inAppBanner || AppState.currentState !== 'active') return;
     setBanner(n);
     tap();
+    playSound(settings.notifySound);
   });
 
   const markAllRead = useCallback(() => {

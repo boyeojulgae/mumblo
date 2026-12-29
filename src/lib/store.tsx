@@ -11,6 +11,7 @@ import { useColorScheme } from 'react-native';
 import { revokeToken, signIn } from './auth';
 import { setHapticsEnabled } from './haptics';
 import { Client, type Feed } from './mastodon';
+import type { SoundName } from './sounds';
 import { nextAccentColor, palette, type Palette } from './theme';
 
 export type SavedAccount = {
@@ -38,6 +39,8 @@ export type Settings = {
   inAppBanner: boolean;
   unreadDot: boolean;
   haptics: boolean;
+  notifySound: SoundName;
+  faceIdLock: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +58,8 @@ export const DEFAULT_SETTINGS: Settings = {
   inAppBanner: true,
   unreadDot: true,
   haptics: true,
+  notifySound: 'pop',
+  faceIdLock: false,
 };
 
 export const TEXT_SCALE: Record<Settings['textSize'], number> = { small: 0.9, normal: 1, large: 1.15 };

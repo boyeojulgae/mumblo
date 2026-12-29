@@ -44,7 +44,7 @@ jobs:
             xcrun simctl bootstatus "$UDID" -b
             xcrun simctl install "$UDID" "$APP"
             xcrun simctl launch "$UDID" xyz.pulpunte-chinpun.mumblo
-            sleep 12
+            sleep 30
             xcrun simctl io "$UDID" screenshot "shots/${NAME// /_}.png"
             xcrun simctl shutdown "$UDID"
           done
