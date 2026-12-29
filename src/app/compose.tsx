@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Status } from '@/lib/mastodon';
@@ -25,6 +25,22 @@ export default function Compose() {
   const [busy, setBusy] = useState(false);
   const left = LIMIT - text.length - (cw?.length ?? 0);
 
+  // Keep the toolbar above the keyboard. The modal sheet does not start at the
+  // top of the screen, so work out how much of it the keyboard actually covers.
+  const { height: windowHeight } = useWindowDimensions();
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
+  const [rootBottom, setRootBottom] = useState(windowHeight);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardTop(e.endCoordinates.screenY));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardTop(null));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const covered = keyboardTop === null ? 0 : Math.max(0, rootBottom - keyboardTop);
+
   const send = async () => {
     if (!client || !text.trim() || left < 0) return;
     setBusy(true);
@@ -41,13 +57,19 @@ export default function Compose() {
   const cycleVisibility = () => setVisibility((v) => VISIBILITY[(VISIBILITY.findIndex(([k]) => k === v) + 1) % VISIBILITY.length][0]);
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.root, { backgroundColor: colors.bg }]}>
+    <View
+      ref={rootRef}
+      onLayout={() => rootRef.current?.measureInWindow((_x, y, _w, h) => setRootBottom(y + h))}
+      style={[styles.root, { backgroundColor: colors.bg, paddingBottom: covered }]}
+    >
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={8}>
           <Text style={{ color: colors.accentText, fontSize: 15 }}>キャンセル</Text>
         </Pressable>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{replyTo ? '返信' : '新しい投稿'}</Text>
-        <View style={{ width: 70 }} />
+        <Pressable onPress={send} disabled={busy || !text.trim() || left < 0} hitSlop={8} style={{ width: 70, alignItems: 'flex-end' }}>
+          <Text style={{ color: colors.accentText, fontSize: 15, fontWeight: '700', opacity: busy || !text.trim() || left < 0 ? 0.4 : 1 }}>投稿</Text>
+        </Pressable>
       </View>
 
       <View style={styles.body}>
@@ -72,7 +94,7 @@ export default function Compose() {
         />
       </View>
 
-      <View style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: 8 + (Platform.OS === 'ios' ? 0 : insets.bottom) }]}>
+      <View style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: covered > 0 ? 8 : 8 + insets.bottom }]}>
         <Pressable onPress={cycleVisibility} style={[styles.chip, { borderColor: colors.line }]}>
           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{VISIBILITY.find(([k]) => k === visibility)?.[1]}</Text>
         </Pressable>
@@ -84,7 +106,7 @@ export default function Compose() {
           {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>投稿</Text>}
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
