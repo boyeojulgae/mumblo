@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccountMenu } from '@/components/AccountMenu';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { StatusCard } from '@/components/StatusCard';
 import { tap } from '@/lib/haptics';
@@ -37,9 +38,14 @@ export default function Profile() {
   const [statuses, setStatuses] = useState<Status[] | null>(null);
   const [picking, setPicking] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
   const isMe = current?.id === id;
   const update = useCallback((sid: string, fn: (s: Status) => Status) => setStatuses((list) => list?.map((s) => patchStatus(s, sid, fn)) ?? null), []);
   const actions = useStatusActions(client, update);
+
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'profile-menu' && account) setTimeout(() => setMenu(true), 800);
+  }, [account]);
 
   const params = (k: Kind) => ({ exclude_replies: k === 'posts', only_media: k === 'media' });
 
@@ -103,6 +109,8 @@ export default function Profile() {
         <Text style={{ color: colors.muted, fontSize: 14 }}>
           @{account.acct}
           {rel?.followed_by && !isMe ? '  ·  フォローされています' : ''}
+          {rel?.muting ? '  ·  ミュート中' : ''}
+          {rel?.blocking ? '  ·  ブロック中' : ''}
         </Text>
         {!!account.note && <Text style={[styles.note, { color: colors.text }]}>{htmlToText(account.note)}</Text>}
         {account.fields?.map((f) => (
@@ -148,7 +156,9 @@ export default function Profile() {
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
           {account ? account.display_name || account.username : ''}
         </Text>
-        <View style={{ width: 70 }} />
+        <Pressable onPress={() => account && setMenu(true)} hitSlop={10} style={{ width: 70, alignItems: 'flex-end' }} accessibilityLabel="その他の操作" testID="profile-menu">
+          <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', lineHeight: 24 }}>⋯</Text>
+        </Pressable>
       </View>
       {!account ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
@@ -163,6 +173,9 @@ export default function Profile() {
           ListEmptyComponent={statuses ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30 }}>まだ投稿がありません</Text> : undefined}
           contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         />
+      )}
+      {account && client && (
+        <AccountMenu visible={menu} onClose={() => setMenu(false)} account={account} rel={rel} setRel={setRel} client={client} isMe={isMe} colors={colors} />
       )}
       <ReactionPicker
         visible={!!picking}

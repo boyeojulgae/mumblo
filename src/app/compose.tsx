@@ -38,10 +38,10 @@ function useKeyboardHeight() {
 export default function Compose() {
   const insets = useSafeAreaInsets();
   const { client, colors, current, settings } = useStore();
-  const { replyTo, replyAcct } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string }>();
+  const { replyTo, replyAcct, direct } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; direct?: string }>();
   const [text, setText] = useState(replyAcct ? `@${replyAcct} ` : '');
   const [cw, setCw] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<Status['visibility']>(settings.defaultVisibility);
+  const [visibility, setVisibility] = useState<Status['visibility']>(direct ? 'direct' : settings.defaultVisibility);
   const [busy, setBusy] = useState(false);
   const keyboard = useKeyboardHeight();
   const left = LIMIT - text.length - (cw?.length ?? 0);

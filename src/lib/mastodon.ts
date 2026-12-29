@@ -23,7 +23,7 @@ export type Account = {
   fields?: { name: string; value: string; verified_at: string | null }[];
 };
 
-export type Relationship = { id: string; following: boolean; followed_by: boolean; requested: boolean; blocking: boolean; muting: boolean };
+export type Relationship = { id: string; following: boolean; followed_by: boolean; requested: boolean; blocking: boolean; muting: boolean; domain_blocking: boolean; note: string };
 
 export type MediaAttachment = {
   id: string;
@@ -193,6 +193,26 @@ export class Client {
 
   unfollow(id: string) {
     return this.request<Relationship>('POST', `/api/v1/accounts/${id}/unfollow`);
+  }
+
+  setNote(id: string, comment: string) {
+    return this.request<Relationship>('POST', `/api/v1/accounts/${id}/note`, { comment });
+  }
+
+  mute(id: string, on: boolean) {
+    return this.request<Relationship>('POST', `/api/v1/accounts/${id}/${on ? 'mute' : 'unmute'}`);
+  }
+
+  block(id: string, on: boolean) {
+    return this.request<Relationship>('POST', `/api/v1/accounts/${id}/${on ? 'block' : 'unblock'}`);
+  }
+
+  report(accountId: string, comment: string) {
+    return this.request<unknown>('POST', '/api/v1/reports', { account_id: accountId, comment, category: 'other', forward: true });
+  }
+
+  blockDomain(domain: string, on: boolean) {
+    return this.request<unknown>(on ? 'POST' : 'DELETE', '/api/v1/domain_blocks', { domain });
   }
 
   latestNotifications(limit = 10) {
