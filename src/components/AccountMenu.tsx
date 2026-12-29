@@ -83,7 +83,7 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
     [
       { label: '共有…', icon: 'share', onPress: () => Share.share({ url: account.url, message: account.url }) },
       { label: 'リンクをコピーする', icon: 'link', onPress: () => Clipboard.setStringAsync(account.url).then(() => success()) },
-      { label: domain ? `${domain} で表示する` : 'Web で表示する', onPress: () => WebBrowser.openBrowserAsync(account.url) },
+      { label: `${domain ?? client.domain} で表示する`, onPress: () => WebBrowser.openBrowserAsync(account.url) },
     ],
   ];
   if (!isMe) {
