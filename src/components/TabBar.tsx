@@ -1,0 +1,73 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { emitTabReselect } from '@/lib/events';
+import { useStore } from '@/lib/store';
+
+const TABS: Record<string, { label: string; icon: string }> = {
+  index: { label: 'ホーム', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  notifications: { label: '通知', icon: 'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a2 2 0 0 0 3.4 0' },
+  search: { label: '検索', icon: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3' },
+  settings: { label: '設定', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1' },
+};
+
+// Four tabs plus the account button at the thumb's end of the bar
+export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
+  const { colors, current, accounts, settings } = useStore();
+  const accountButton = (
+    <Pressable key="account" accessibilityRole="button" accessibilityLabel={`アカウントを切り替える(今は ${current?.acct ?? ''})`} onPress={() => router.push('/accounts')} style={styles.tab}>
+      <View style={[styles.avatarWrap, { backgroundColor: current?.color ?? colors.accent }]}>
+        {current?.avatar ? <Image source={current.avatar} style={styles.avatar} /> : null}
+        {accounts.length > 1 && (
+          <View style={[styles.badge, { borderColor: colors.bg }]}>
+            <Text style={styles.badgeText}>{accounts.length}</Text>
+          </View>
+        )}
+      </View>
+      <Text style={[styles.label, { color: colors.muted }]}>アカウント</Text>
+    </Pressable>
+  );
+
+  const tabs = state.routes
+    .filter((r) => TABS[r.name])
+    .map((route) => {
+      const active = state.routes[state.index]?.key === route.key;
+      const t = TABS[route.name];
+      const color = active ? colors.accentText : colors.muted;
+      return (
+        <Pressable
+          key={route.key}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: active }}
+          accessibilityLabel={t.label}
+          onPress={() => (active ? emitTabReselect(route.name) : navigateToTab(route.key))}
+          style={styles.tab}
+        >
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            <Path d={t.icon} fill="none" stroke={color} strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+          <Text style={[styles.label, { color }]}>{t.label}</Text>
+        </Pressable>
+      );
+    });
+
+  return (
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8), backgroundColor: colors.bg, borderTopColor: colors.line, flexDirection: settings.accountSide === 'left' ? 'row-reverse' : 'row' }]}>
+      {tabs}
+      {accountButton}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { paddingTop: 6, paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 44 },
+  label: { fontSize: 10, fontWeight: '600' },
+  avatarWrap: { width: 26, height: 26, borderRadius: 8, overflow: 'visible' },
+  avatar: { width: 26, height: 26, borderRadius: 8 },
+  badge: { position: 'absolute', right: -9, top: -6, minWidth: 16, height: 16, borderRadius: 8, borderWidth: 2, backgroundColor: '#C2410C', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
+});

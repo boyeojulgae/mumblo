@@ -1,0 +1,26 @@
+import { router } from 'expo-router';
+import { Pressable, StyleSheet } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { useStore } from '@/lib/store';
+
+// The floating post button, on the side chosen in Settings (for the thumb)
+export function ComposeButton() {
+  const { colors, settings } = useStore();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="投稿する"
+      onPress={() => router.push('/compose')}
+      style={[styles.fab, { backgroundColor: colors.accent, shadowColor: colors.accent }, settings.composeSide === 'left' ? { left: 18 } : { right: 18 }]}
+    >
+      <Svg width={26} height={26} viewBox="0 0 24 24">
+        <Path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" fill="none" stroke={colors.onAccent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fab: { position: 'absolute', bottom: 14, width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+});

@@ -1,0 +1,165 @@
+// Signed-in accounts and app settings, shared by every screen.
+//
+// Account details are kept in AsyncStorage; each access token is kept
+// separately in the keychain (expo-secure-store).
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useColorScheme } from 'react-native';
+
+import { revokeToken, signIn } from './auth';
+import { Client, type Feed } from './mastodon';
+import { nextAccentColor, palette, type Palette } from './theme';
+
+export type SavedAccount = {
+  key: string; // "<id>@<domain>"
+  id: string;
+  domain: string;
+  acct: string;
+  displayName: string;
+  avatar: string;
+  color: string;
+};
+
+export type Settings = {
+  theme: 'auto' | 'light' | 'dark';
+  composeSide: 'right' | 'left';
+  accountSide: 'right' | 'left';
+  defaultFeed: Feed;
+  confirmMissingAlt: boolean;
+};
+
+const DEFAULT_SETTINGS: Settings = { theme: 'auto', composeSide: 'right', accountSide: 'right', defaultFeed: 'home', confirmMissingAlt: true };
+
+const ACCOUNTS_KEY = 'mumblo.accounts';
+const CURRENT_KEY = 'mumblo.current';
+const SETTINGS_KEY = 'mumblo.settings';
+const tokenKey = (key: string) => `token_${key.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+
+type Store = {
+  ready: boolean;
+  accounts: SavedAccount[];
+  current: SavedAccount | null;
+  client: Client | null;
+  settings: Settings;
+  colors: Palette;
+  addAccount: (domain: string) => Promise<boolean>;
+  switchAccount: (key: string) => Promise<void>;
+  removeAccount: (key: string) => Promise<void>;
+  setAccountColor: (key: string, color: string) => Promise<void>;
+  updateSettings: (patch: Partial<Settings>) => Promise<void>;
+};
+
+const StoreContext = createContext<Store | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const scheme = useColorScheme();
+  const [ready, setReady] = useState(false);
+  const [accounts, setAccounts] = useState<SavedAccount[]>([]);
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    (async () => {
+      const [savedAccounts, savedCurrent, savedSettings] = await Promise.all([
+        AsyncStorage.getItem(ACCOUNTS_KEY),
+        AsyncStorage.getItem(CURRENT_KEY),
+        AsyncStorage.getItem(SETTINGS_KEY),
+      ]);
+      const list: SavedAccount[] = savedAccounts ? JSON.parse(savedAccounts) : [];
+      const key = list.find((a) => a.key === savedCurrent)?.key ?? list[0]?.key ?? null;
+      setAccounts(list);
+      setCurrentKey(key);
+      if (savedSettings) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
+      if (key) setToken(await SecureStore.getItemAsync(tokenKey(key)));
+      setReady(true);
+    })();
+  }, []);
+
+  const saveAccounts = useCallback(async (list: SavedAccount[]) => {
+    setAccounts(list);
+    await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list));
+  }, []);
+
+  const switchAccount = useCallback(async (key: string) => {
+    const t = await SecureStore.getItemAsync(tokenKey(key));
+    setToken(t);
+    setCurrentKey(key);
+    await AsyncStorage.setItem(CURRENT_KEY, key);
+  }, []);
+
+  const addAccount = useCallback(
+    async (domain: string) => {
+      const result = await signIn(domain);
+      if (!result) return false;
+      const key = `${result.account.id}@${result.domain}`;
+      const existing = accounts.find((a) => a.key === key);
+      const account: SavedAccount = {
+        key,
+        id: result.account.id,
+        domain: result.domain,
+        acct: `${result.account.username}@${result.domain}`,
+        displayName: result.account.display_name || result.account.username,
+        avatar: result.account.avatar_static,
+        color: existing?.color ?? nextAccentColor(accounts.map((a) => a.color)),
+      };
+      await SecureStore.setItemAsync(tokenKey(key), result.token);
+      await saveAccounts([...accounts.filter((a) => a.key !== key), account]);
+      await switchAccount(key);
+      return true;
+    },
+    [accounts, saveAccounts, switchAccount],
+  );
+
+  const removeAccount = useCallback(
+    async (key: string) => {
+      const account = accounts.find((a) => a.key === key);
+      const t = await SecureStore.getItemAsync(tokenKey(key));
+      if (account && t) await revokeToken(account.domain, t);
+      await SecureStore.deleteItemAsync(tokenKey(key));
+      const rest = accounts.filter((a) => a.key !== key);
+      await saveAccounts(rest);
+      if (currentKey === key) {
+        if (rest[0]) await switchAccount(rest[0].key);
+        else {
+          setCurrentKey(null);
+          setToken(null);
+          await AsyncStorage.removeItem(CURRENT_KEY);
+        }
+      }
+    },
+    [accounts, currentKey, saveAccounts, switchAccount],
+  );
+
+  const setAccountColor = useCallback(
+    async (key: string, color: string) => {
+      await saveAccounts(accounts.map((a) => (a.key === key ? { ...a, color } : a)));
+    },
+    [accounts, saveAccounts],
+  );
+
+  const updateSettings = useCallback(
+    async (patch: Partial<Settings>) => {
+      const next = { ...settings, ...patch };
+      setSettings(next);
+      await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    },
+    [settings],
+  );
+
+  const current = accounts.find((a) => a.key === currentKey) ?? null;
+  const client = useMemo(() => (current && token ? new Client(current.domain, token) : null), [current, token]);
+  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && scheme === 'dark');
+  const colors = useMemo(() => palette(dark, current?.color ?? '#0E7C7B'), [dark, current?.color]);
+
+  const value: Store = { ready, accounts, current, client, settings, colors, addAccount, switchAccount, removeAccount, setAccountColor, updateSettings };
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useStore must be used inside StoreProvider');
+  return store;
+}

@@ -1,0 +1,60 @@
+name: iOS build (unsigned, for SideStore)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate the native iOS project
+        run: npx expo prebuild --platform ios --clean
+        env:
+          CI: 1
+
+      - name: Build the app without signing
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/Mumblo.xcworkspace \
+            -scheme Mumblo \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+
+      - name: Package Mumblo.ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Mumblo.app Payload/
+          zip -qry Mumblo.ipa Payload
+          ls -lh Mumblo.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mumblo-ipa
+          path: Mumblo.ipa
+          retention-days: 30
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" Mumblo.ipa --clobber || gh release create "$GITHUB_REF_NAME" Mumblo.ipa --title "$GITHUB_REF_NAME" --notes "Unsigned build for SideStore."

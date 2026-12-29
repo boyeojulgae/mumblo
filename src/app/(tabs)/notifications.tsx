@@ -1,0 +1,122 @@
+import { Image } from 'expo-image';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ServerRings } from '@/components/ServerRings';
+import { onTabReselect } from '@/lib/events';
+import { htmlToText, relativeTime, type Account, type GroupedNotifications, type NotificationGroup, type Status } from '@/lib/mastodon';
+import { useServerInfo, useServerStats } from '@/lib/server';
+import { useStore } from '@/lib/store';
+
+const VERB: Record<string, string> = {
+  favourite: 'お気に入りにしました',
+  reblog: 'ブーストしました',
+  follow: 'フォローしました',
+  follow_request: 'フォローをリクエストしました',
+  mention: '返信しました',
+  status: '投稿しました',
+  poll: 'のアンケートが終わりました',
+  update: '投稿を編集しました',
+};
+const ICON: Record<string, string> = { favourite: '♥', reblog: '↻', follow: '+', follow_request: '+', mention: '↩', status: '•', poll: '▤', update: '✎' };
+
+export default function Notifications() {
+  const insets = useSafeAreaInsets();
+  const { client, colors } = useStore();
+  const server = useServerInfo(client);
+  const stats = useServerStats(client, !!server?.isAdmin);
+  const [data, setData] = useState<GroupedNotifications | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const listRef = useRef<FlatList<NotificationGroup>>(null);
+
+  const load = useCallback(async () => {
+    if (!client) return;
+    try {
+      setData(await client.notifications());
+    } finally {
+      setRefreshing(false);
+    }
+  }, [client]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+  useEffect(() => onTabReselect('notifications', () => listRef.current?.scrollToOffset({ offset: 0, animated: true })), []);
+
+  const accounts = new Map<string, Account>((data?.accounts ?? []).map((a) => [a.id, a]));
+  const statuses = new Map<string, Status>((data?.statuses ?? []).map((s) => [s.id, s]));
+
+  const renderItem = ({ item }: { item: NotificationGroup }) => {
+    const people = item.sample_account_ids.map((id) => accounts.get(id)).filter(Boolean) as Account[];
+    const first = people[0];
+    const others = item.notifications_count - 1;
+    const status = item.status_id ? statuses.get(item.status_id) : undefined;
+    const emojis = [...new Map((item.reactions ?? []).map((r) => [r.name, r])).values()];
+    const verb = item.type === 'favourite' && emojis.length ? 'リアクションしました' : VERB[item.type] ?? item.type;
+    return (
+      <View style={[styles.item, { borderBottomColor: colors.line, backgroundColor: item.type === 'favourite' && emojis.length ? colors.accentSoft + '55' : 'transparent' }]}>
+        <View style={[styles.icon, { backgroundColor: colors.surface }]}>
+          <Text style={{ fontSize: 18, color: colors.accentText }}>{emojis[0] && !emojis[0].url ? emojis[0].name : ICON[item.type] ?? '•'}</Text>
+        </View>
+        <View style={styles.body}>
+          <View style={styles.avatars}>
+            {people.slice(0, 6).map((p) => (
+              <Image key={p.id} source={p.avatar_static} style={styles.avatar} />
+            ))}
+            <Text style={[styles.time, { color: colors.muted }]}>{item.latest_page_notification_at ? relativeTime(item.latest_page_notification_at) : ''}</Text>
+          </View>
+          <Text style={[styles.line, { color: colors.text }]}>
+            <Text style={{ fontWeight: '700' }}>{first?.display_name || first?.username}</Text>
+            {others > 0 ? ` さんほか${others}人が` : ' さんが'}
+            {emojis.length > 0 ? ` ${emojis.filter((e) => !e.url).map((e) => e.name).join('')} で` : ''}
+            {verb}
+          </Text>
+          {status && (
+            <Text style={[styles.quote, { color: colors.muted, backgroundColor: colors.surface }]} numberOfLines={3}>
+              {htmlToText(status.content)}
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+      <View style={[styles.header, { borderBottomColor: colors.line }]}>
+        <Text style={[styles.title, { color: colors.text }]}>通知</Text>
+        <ServerRings stats={stats} colors={colors} />
+      </View>
+      {!data ? (
+        <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={data.notification_groups}
+          keyExtractor={(g) => g.group_key}
+          renderItem={renderItem}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load())} tintColor={colors.accent} />}
+          ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>通知はまだありません</Text>}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  title: { fontSize: 28, fontWeight: '700' },
+  item: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, gap: 6 },
+  avatars: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  avatar: { width: 26, height: 26, borderRadius: 8 },
+  time: { marginLeft: 'auto', fontSize: 12 },
+  line: { fontSize: 14, lineHeight: 21 },
+  quote: { fontSize: 13, lineHeight: 19, padding: 10, borderRadius: 12, overflow: 'hidden' },
+  empty: { textAlign: 'center', marginTop: 40 },
+});

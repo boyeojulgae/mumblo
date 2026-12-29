@@ -1,0 +1,36 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { StoreProvider, useStore } from '@/lib/store';
+
+function RootStack() {
+  const { ready, current, colors } = useStore();
+  if (!ready) return null;
+  const signedIn = !!current;
+  return (
+    <>
+      <StatusBar style={colors.dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="accounts" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.55, 0.9], sheetGrabberVisible: true }} />
+          <Stack.Screen name="server" />
+          <Stack.Screen name="game" options={{ presentation: 'fullScreenModal' }} />
+        </Stack.Protected>
+        <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />
+      </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <RootStack />
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}
