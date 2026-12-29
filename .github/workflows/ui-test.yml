@@ -7,6 +7,9 @@ on:
         description: Screen to open
         default: compose
 
+permissions:
+  contents: write
+
 jobs:
   screenshot:
     runs-on: macos-latest
@@ -51,3 +54,10 @@ jobs:
         with:
           name: screenshots
           path: shots
+      - name: Keep the screenshots on the ui-shots branch
+        run: |
+          cd shots
+          git init -q -b ui-shots
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Screenshots for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
