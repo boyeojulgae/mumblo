@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { failure, success } from '@/lib/haptics';
@@ -9,13 +9,31 @@ import type { Status } from '@/lib/mastodon';
 import { useStore } from '@/lib/store';
 
 const LIMIT = 500;
-const ACCESSORY_ID = 'compose-toolbar';
 const VISIBILITY: [Status['visibility'], string][] = [
   ['public', '公開'],
   ['unlisted', '未収載'],
   ['private', 'フォロワー'],
   ['direct', '指定した人'],
 ];
+
+// How much of the bottom of the screen the keyboard covers, following it as it
+// opens, closes and changes height (predictive text bar, emoji keyboard, …).
+// This screen is shown full screen, so the screen's bottom is this view's bottom
+// on every device.
+function useKeyboardHeight() {
+  const { height: windowHeight } = useWindowDimensions();
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const onChange = (e: KeyboardEvent) => setHeight(Math.max(0, windowHeight - e.endCoordinates.screenY));
+    const onHide = () => setHeight(0);
+    const subs =
+      Platform.OS === 'ios'
+        ? [Keyboard.addListener('keyboardWillChangeFrame', onChange), Keyboard.addListener('keyboardWillHide', onHide)]
+        : [Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height)), Keyboard.addListener('keyboardDidHide', onHide)];
+    return () => subs.forEach((s) => s.remove());
+  }, [windowHeight]);
+  return height;
+}
 
 export default function Compose() {
   const insets = useSafeAreaInsets();
@@ -25,30 +43,12 @@ export default function Compose() {
   const [cw, setCw] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<Status['visibility']>(settings.defaultVisibility);
   const [busy, setBusy] = useState(false);
+  const keyboard = useKeyboardHeight();
   const left = LIMIT - text.length - (cw?.length ?? 0);
-
-  // The toolbar rides on top of the keyboard. On iOS it is attached to the
-  // keyboard itself (InputAccessoryView), so it sits right above it whatever the
-  // device or keyboard height. While the keyboard is down it sits at the bottom.
-  const [keyboardShown, setKeyboardShown] = useState(false);
-  const [androidKeyboard, setAndroidKeyboard] = useState(0);
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
-      setKeyboardShown(true);
-      setAndroidKeyboard(e.endCoordinates.height);
-    });
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
-      setKeyboardShown(false);
-      setAndroidKeyboard(0);
-    });
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+  const canSend = !busy && !!text.trim() && left >= 0;
 
   const send = async () => {
-    if (!client || !text.trim() || left < 0) return;
+    if (!client || !canSend) return;
     setBusy(true);
     try {
       await client.post(text, { visibility, spoiler_text: cw ?? undefined, in_reply_to_id: replyTo });
@@ -62,32 +62,17 @@ export default function Compose() {
     }
   };
 
-  const renderToolbar = (bottom: number) => (
-      <View style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: 8 + bottom }]}>
-          <Pressable onPress={cycleVisibility} style={[styles.chip, { borderColor: colors.line }]}>
-            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{VISIBILITY.find(([k]) => k === visibility)?.[1]}</Text>
-          </Pressable>
-          <Pressable onPress={() => setCw((c) => (c === null ? '' : null))} style={[styles.chip, { borderColor: cw !== null ? colors.accentLine : colors.line, backgroundColor: cw !== null ? colors.accentSoft : 'transparent' }]}>
-            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>CW</Text>
-          </Pressable>
-          <Text style={[styles.count, { color: left < 0 ? colors.warn : colors.muted }]}>{left}</Text>
-          <Pressable onPress={send} disabled={busy || !text.trim() || left < 0} style={[styles.send, { backgroundColor: colors.accent, opacity: busy || !text.trim() || left < 0 ? 0.5 : 1 }]}>
-            {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>投稿</Text>}
-          </Pressable>
-        </View>
-  );
-
   const cycleVisibility = () => setVisibility((v) => VISIBILITY[(VISIBILITY.findIndex(([k]) => k === v) + 1) % VISIBILITY.length][0]);
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingBottom: Platform.OS === 'android' ? androidKeyboard : 0 }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: keyboard }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={8}>
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 80 }}>
           <Text style={{ color: colors.accentText, fontSize: 15 }}>キャンセル</Text>
         </Pressable>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{replyTo ? '返信' : '新しい投稿'}</Text>
-        <Pressable onPress={send} disabled={busy || !text.trim() || left < 0} hitSlop={8} style={{ width: 70, alignItems: 'flex-end' }}>
-          <Text style={{ color: colors.accentText, fontSize: 15, fontWeight: '700', opacity: busy || !text.trim() || left < 0 ? 0.4 : 1 }}>投稿</Text>
+        <Pressable onPress={send} disabled={!canSend} hitSlop={8} style={{ width: 80, alignItems: 'flex-end' }} accessibilityLabel="投稿する">
+          <Text style={{ color: colors.accentText, fontSize: 15, fontWeight: '700', opacity: canSend ? 1 : 0.4 }}>投稿</Text>
         </Pressable>
       </View>
 
@@ -99,7 +84,15 @@ export default function Compose() {
           </View>
         )}
         {cw !== null && (
-          <TextInput value={cw} onChangeText={setCw} inputAccessoryViewID={ACCESSORY_ID} placeholder="注意書き(CW)" placeholderTextColor={colors.muted} style={[styles.cw, { color: colors.text, borderColor: colors.line }]} />
+          <TextInput
+            value={cw}
+            onChangeText={setCw}
+            placeholder="注意書き(CW)"
+            placeholderTextColor={colors.muted}
+            textContentType="none"
+            autoComplete="off"
+            style={[styles.cw, { color: colors.text, borderColor: colors.line }]}
+          />
         )}
         <TextInput
           value={text}
@@ -108,29 +101,32 @@ export default function Compose() {
           multiline
           placeholder="いまどうしてる？"
           placeholderTextColor={colors.muted}
+          textContentType="none"
+          autoComplete="off"
           accessibilityLabel="本文"
-          inputAccessoryViewID={ACCESSORY_ID}
           style={[styles.input, { color: colors.text }]}
         />
       </View>
 
-      {Platform.OS === 'ios' ? (
-        <>
-          {!keyboardShown && renderToolbar(insets.bottom)}
-          <InputAccessoryView nativeID={ACCESSORY_ID} backgroundColor={colors.bg}>
-            {renderToolbar(0)}
-          </InputAccessoryView>
-        </>
-      ) : (
-        renderToolbar(keyboardShown ? 0 : insets.bottom)
-      )}
+      <View testID="compose-toolbar" style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: keyboard > 0 ? 8 : 8 + insets.bottom }]}>
+        <Pressable onPress={cycleVisibility} style={[styles.chip, { borderColor: colors.line }]}>
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{VISIBILITY.find(([k]) => k === visibility)?.[1]}</Text>
+        </Pressable>
+        <Pressable onPress={() => setCw((c) => (c === null ? '' : null))} style={[styles.chip, { borderColor: cw !== null ? colors.accentLine : colors.line, backgroundColor: cw !== null ? colors.accentSoft : 'transparent' }]}>
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>CW</Text>
+        </Pressable>
+        <Text style={[styles.count, { color: left < 0 ? colors.warn : colors.muted }]}>{left}</Text>
+        <Pressable onPress={send} disabled={!canSend} style={[styles.send, { backgroundColor: colors.accent, opacity: canSend ? 1 : 0.5 }]}>
+          {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>投稿</Text>}
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, height: 56 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, height: 52 },
   body: { flex: 1, paddingHorizontal: 18, gap: 12 },
   who: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12, padding: 4, borderRadius: 20 },
   avatar: { width: 32, height: 32, borderRadius: 10 },

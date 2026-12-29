@@ -10,7 +10,8 @@ import { StreamProvider } from '@/lib/stream';
 function RootStack() {
   const { ready, current, colors } = useStore();
   if (!ready) return null;
-  const signedIn = !!current;
+  // UI test builds (CI only) open screens without signing in
+  const signedIn = !!current || !!process.env.EXPO_PUBLIC_UI_TEST;
   return (
     <StreamProvider>
       <NotifyProvider>
@@ -18,7 +19,7 @@ function RootStack() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="compose" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="accounts" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.55, 0.9], sheetGrabberVisible: true }} />
           <Stack.Screen name="server" />
           <Stack.Screen name="tag/[name]" />

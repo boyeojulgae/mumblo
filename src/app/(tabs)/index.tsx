@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +37,11 @@ export default function Home() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [picking, setPicking] = useState<Status | null>(null);
   const listRef = useRef<FlatList<Status>>(null);
+
+  // UI test builds (CI only): open the screen under test straight away
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'compose') setTimeout(() => router.push('/compose'), 500);
+  }, []);
   const atTop = useRef(true);
 
   const update = useCallback((id: string, fn: (s: Status) => Status) => setStatuses((list) => list.map((s) => patchStatus(s, id, fn))), []);
