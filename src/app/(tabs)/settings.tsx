@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ExternalIcon } from '@/components/ExternalIcon';
 import { select } from '@/lib/haptics';
 import { authenticate, biometricLabel } from '@/lib/lock';
 import { playSound, SOUNDS } from '@/lib/sounds';
@@ -53,11 +54,14 @@ function Toggle({ label, hint, value, onChange, colors }: { label: string; hint?
   );
 }
 
-function Link({ label, onPress, colors, value, danger }: { label: string; onPress: () => void; colors: Palette; value?: string; danger?: boolean }) {
+function Link({ label, onPress, colors, value, danger, external }: { label: string; onPress: () => void; colors: Palette; value?: string; danger?: boolean; external?: boolean }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, { borderBottomColor: colors.line, backgroundColor: pressed ? colors.surface : 'transparent' }]}>
       <Text style={[styles.rowLabel, { color: danger ? colors.warn : colors.text }]}>{label}</Text>
-      <Text style={{ color: colors.muted, fontSize: 13 }}>{value ?? '›'}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {(value || !external) && <Text style={{ color: colors.muted, fontSize: 13 }}>{value ?? '›'}</Text>}
+        {external && <ExternalIcon color={colors.muted} size={15} />}
+      </View>
     </Pressable>
   );
 }
@@ -84,10 +88,6 @@ export default function SettingsScreen() {
     }
   };
 
-  const reportBug = () => {
-    const body = t('## 何が起きましたか？\n\n\n## 環境\n- Mumblo {v0}\n- サーバー: {v1}\n', { v0: version, v1: server?.version ?? t('不明') });
-    WebBrowser.openBrowserAsync(`${REPO}/issues/new?` + new URLSearchParams({ title: t('[不具合] '), body }));
-  };
 
   return (
     <ScrollView style={{ backgroundColor: colors.surface }} contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 40, paddingHorizontal: 16 }}>
@@ -196,9 +196,9 @@ export default function SettingsScreen() {
       </Group>
 
       <Group title={t('このアプリについて')} colors={colors}>
-        <Link label={t('不具合を報告')} onPress={reportBug} colors={colors} />
-        <Link label={t('ソースコード')} onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" />
-        <Link label={t('ライセンス')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" />
+        <Link label={t('不具合を報告')} onPress={() => router.push('/report')} colors={colors} />
+        <Link label={t('ソースコード')} onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" external />
+        <Link label={t('ライセンス')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" external />
       </Group>
 
       <Pressable onPress={tapVersion} hitSlop={10}>

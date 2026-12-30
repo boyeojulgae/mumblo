@@ -4,9 +4,11 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { showMedia } from '@/components/MediaViewer';
 import { PollView } from '@/components/PollView';
 import { showSheet } from '@/components/Sheet';
 import { EmojiText, RichText } from '@/components/RichText';
+import { select } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import { relativeTime, type Reaction, type Status } from '@/lib/mastodon';
 import { openProfile, openStatus, statusCache } from '@/lib/nav';
@@ -82,7 +84,11 @@ function QuoteBox({ status, colors }: { status: Status; colors: Palette }) {
       </View>
       {inner.spoiler_text ? <Text style={{ color: colors.accentText, fontSize: 13 }}>⚠ {inner.spoiler_text}</Text> : null}
       <RichText html={inner.content} emojis={inner.emojis} mentions={inner.mentions} linkColor={colors.accentText} style={{ color: colors.text, fontSize: 14, lineHeight: 20 }} numberOfLines={6} emojiSize={17} onPress={() => openStatus(inner)} />
-      {media[0] && <Image source={media[0].preview_url ?? media[0].url} style={[styles.quoteMedia, { backgroundColor: colors.media }]} contentFit="cover" />}
+      {media[0] && (
+        <Pressable onPress={() => showMedia(media, 0)}>
+          <Image source={media[0].preview_url ?? media[0].url} style={[styles.quoteMedia, { backgroundColor: colors.media }]} contentFit="cover" />
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -153,15 +159,16 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
           ) : null}
           {media.length > 0 && (
             <View style={styles.mediaRow}>
-              {media.slice(0, 4).map((m) => (
+              {media.slice(0, 4).map((m, i) => (
+                <Pressable key={m.id} onPress={() => showMedia(media, i)} style={{ width: media.length === 1 ? '100%' : '49%' }} accessibilityRole="imagebutton">
                 <Image
-                  key={m.id}
                   source={m.preview_url ?? m.url}
-                  style={[styles.media, { backgroundColor: colors.media, width: media.length === 1 ? '100%' : '49%', height: detail && media.length === 1 ? 240 : 140 }]}
+                  style={[styles.media, { backgroundColor: colors.media, width: '100%', height: detail && media.length === 1 ? 240 : 140 }]}
                   contentFit="cover"
                   blurRadius={status.sensitive && settings.sensitiveMedia === 'blur' ? 40 : 0}
                   accessibilityLabel={m.description ?? t('画像')}
                 />
+                </Pressable>
               ))}
             </View>
           )}
@@ -189,7 +196,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               <Icon d={ICONS.boost} color={status.reblogged ? colors.accentText : colors.muted} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.reblogs_count}</Text>
             </Pressable>
-            <Pressable accessibilityLabel={t('お気に入り')} hitSlop={8} style={styles.action} onPress={() => onFavourite(wrapper)}>
+            <Pressable accessibilityLabel={t('お気に入り')} accessibilityHint={t('長押しで絵文字のリアクション')} hitSlop={8} style={styles.action} onPress={() => onFavourite(wrapper)} onLongPress={() => (select(), onLongPress(wrapper))} delayLongPress={300}>
               <Icon d={ICONS.fav} color={status.favourited ? '#C2417A' : colors.muted} filled={status.favourited} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.favourites_count}</Text>
             </Pressable>

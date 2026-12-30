@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountMenu } from '@/components/AccountMenu';
 import { ComposeButton } from '@/components/ComposeButton';
+import { ExternalIcon } from '@/components/ExternalIcon';
 import { EmojiText, RichText } from '@/components/RichText';
 import { lang, t } from '@/lib/i18n';
 import { ReactionPicker } from '@/components/ReactionPicker';
@@ -104,7 +105,10 @@ export default function Profile() {
           <Image source={account.avatar_static} style={[styles.avatar, { borderColor: colors.bg }]} />
           {isMe ? (
             <Pressable onPress={() => WebBrowser.openBrowserAsync(`https://${current!.domain}/settings/profile`)} style={[styles.btn, { borderColor: colors.line }]}>
-              <Text style={{ color: colors.text, fontWeight: '700' }}>{t('プロフィールを編集')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{t('プロフィールを編集')}</Text>
+                <ExternalIcon color={colors.muted} size={15} />
+              </View>
             </Pressable>
           ) : rel ? (
             <Pressable onPress={() => toggleFollow()} disabled={busy} style={[styles.btn, filled ? { backgroundColor: colors.accent, borderColor: colors.accent } : { borderColor: colors.line }]}>

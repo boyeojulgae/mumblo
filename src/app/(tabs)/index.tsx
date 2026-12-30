@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComposeButton } from '@/components/ComposeButton';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { ServerRings } from '@/components/ServerRings';
+import { showMedia } from '@/components/MediaViewer';
 import { boostMenu, StatusCard } from '@/components/StatusCard';
 import { onTabReselect } from '@/lib/events';
 import { compareIds, type Feed, type Status } from '@/lib/mastodon';
@@ -47,6 +48,12 @@ export default function Home() {
         const s = l.find((x) => !x.reblog && x.content.includes('<a ')) ?? l[0];
         if (s) setTimeout(() => openStatus(s), 300);
       });
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'viewer')
+      client?.accountStatuses('13179', { only_media: true }).then((l) => {
+        const s = l.find((x) => (x.reblog ?? x).media_attachments.length > 0);
+        if (s) setTimeout(() => showMedia((s.reblog ?? s).media_attachments, 0), 1500);
+      });
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'report') setTimeout(() => router.push('/report'), 500);
     if (process.env.EXPO_PUBLIC_UI_TEST === 'sheet-boost')
       client?.accountStatuses('13179', { exclude_replies: true }).then((l) => {
         setStatuses(l);

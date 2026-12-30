@@ -5,6 +5,7 @@ import { Alert, Linking, Modal, Platform, Pressable, Share, StyleSheet, Text, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
+import { ExternalIcon } from '@/components/ExternalIcon';
 import { success, tap } from '@/lib/haptics';
 import type { Account, Client, Relationship } from '@/lib/mastodon';
 import type { Palette } from '@/lib/theme';
@@ -26,7 +27,8 @@ const RED = '#e5484d';
 // The account's server, or null when it lives on ours
 export const remoteDomain = (a: Account) => (a.acct.includes('@') ? a.acct.split('@')[1] : null);
 
-function Icon({ kind, color }: { kind: 'share' | 'link' | 'block' | 'report'; color: string }) {
+function Icon({ kind, color }: { kind: 'share' | 'link' | 'block' | 'report' | 'external'; color: string }) {
+  if (kind === 'external') return <ExternalIcon color={color} size={20} />;
   const p = { stroke: color, strokeWidth: 1.8, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -87,12 +89,12 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
     if (Platform.OS !== 'ios') setTimeout(runPending, 300);
   };
 
-  type Item = { label: string; sub?: string; icon?: 'share' | 'link' | 'block' | 'report'; danger?: boolean; onPress: () => void };
+  type Item = { label: string; sub?: string; icon?: 'share' | 'link' | 'block' | 'report' | 'external'; danger?: boolean; onPress: () => void };
   const groups: Item[][] = [
     [
       { label: t('共有…'), icon: 'share', onPress: () => Share.share({ url: account.url, message: account.url }) },
       { label: t('リンクをコピーする'), icon: 'link', onPress: () => Clipboard.setStringAsync(account.url).then(() => success()) },
-      { label: t('{v0} で表示する', { v0: domain ?? client.domain }), onPress: () => Linking.openURL(account.url).catch(() => {}) },
+      { label: t('{v0} で表示する', { v0: domain ?? client.domain }), icon: 'external', onPress: () => Linking.openURL(account.url).catch(() => {}) },
     ],
   ];
   if (!isMe) {

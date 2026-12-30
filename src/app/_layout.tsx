@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationBanner } from '@/components/NotificationBanner';
+import { MediaViewerHost } from '@/components/MediaViewer';
 import { SheetHost } from '@/components/Sheet';
 import { LockGate } from '@/lib/lock';
 import { NotifyProvider } from '@/lib/notify';
@@ -28,12 +29,14 @@ function RootStack() {
           <Stack.Screen name="tag/[name]" />
           <Stack.Screen name="profile/[id]" />
           <Stack.Screen name="status/[id]" />
+          <Stack.Screen name="report" />
           <Stack.Screen name="game" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />
       </Stack>
       {signedIn && <NotificationBanner />}
       <SheetHost />
+      <MediaViewerHost />
       </NotifyProvider>
     </StreamProvider>
     </LockGate>
