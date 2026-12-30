@@ -48,6 +48,14 @@ export default function Home() {
         const s = l.find((x) => !x.reblog && x.content.includes('<a ')) ?? l[0];
         if (s) setTimeout(() => openStatus(s), 300);
       });
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'viewer-multi')
+      client?.accountStatuses('13179', { only_media: true }).then((l) => {
+        const s = l.map((x) => x.reblog ?? x).find((x) => x.media_attachments.length > 1);
+        if (s) {
+          setStatuses([s]);
+          setTimeout(() => showMedia(s.media_attachments, 1), 1500);
+        }
+      });
     if (process.env.EXPO_PUBLIC_UI_TEST === 'viewer')
       client?.accountStatuses('13179', { only_media: true }).then((l) => {
         const s = l.find((x) => (x.reblog ?? x).media_attachments.length > 0);

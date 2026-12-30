@@ -32,6 +32,7 @@ export type MediaAttachment = {
   id: string;
   type: 'image' | 'video' | 'gifv' | 'audio' | 'unknown';
   url: string;
+  remote_url?: string | null;
   preview_url: string | null;
   description: string | null;
   meta?: { small?: { width: number; height: number; aspect?: number } };

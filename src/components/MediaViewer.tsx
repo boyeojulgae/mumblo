@@ -67,7 +67,7 @@ function Page({ m, width, height, onTap, onClose, onDrag }: { m: MediaAttachment
       scrollEventThrottle={16}
     >
       <Pressable onPress={(e) => tap(e.nativeEvent.locationX, e.nativeEvent.locationY)} style={{ width, height }}>
-        <Image source={m.url} placeholder={m.preview_url ? { uri: m.preview_url } : undefined} onLoad={(e) => e.source.height && setAspect(e.source.width / e.source.height)} style={{ width, height }} contentFit="contain" accessibilityLabel={m.description ?? t('画像')} />
+        <Image source={(m.type === 'image' ? m.url ?? m.remote_url : null) ?? m.preview_url ?? m.url} placeholder={m.preview_url ? { uri: m.preview_url } : undefined} onLoad={(e) => e.source.height && setAspect(e.source.width / e.source.height)} style={{ width, height }} contentFit="contain" accessibilityLabel={m.description ?? t('画像')} />
       </Pressable>
     </ScrollView>
   );

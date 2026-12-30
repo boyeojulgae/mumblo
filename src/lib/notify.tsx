@@ -101,9 +101,15 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
     }
   }, [onNotifications, markAllRead]);
 
+  // Simulator check (CI only): show a banner made from a public account, and keep it up
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_UI_TEST !== 'banner' || !client) return;
+    client.account('13179').then((account) => setTimeout(() => setBanner({ id: 'test', type: 'favourite', created_at: new Date().toISOString(), account } as Notification), 2000));
+  }, [client]);
+
   // Hide the banner by itself after a few seconds
   useEffect(() => {
-    if (!banner) return;
+    if (!banner || process.env.EXPO_PUBLIC_UI_TEST === 'banner') return;
     const timer = setTimeout(() => setBanner(null), 4500);
     return () => clearTimeout(timer);
   }, [banner]);

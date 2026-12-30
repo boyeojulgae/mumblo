@@ -36,17 +36,12 @@ function UnreadDot({ color, border }: { color: string; border: string }) {
 
 // Four tabs plus the account button at the thumb's end of the bar
 export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
-  const { colors, current, accounts, settings } = useStore();
+  const { colors, current, settings } = useStore();
   const { unread } = useNotify();
   const accountButton = (
     <Pressable key="account" accessibilityRole="button" accessibilityLabel={t('アカウントを切り替える(今は {v0})', { v0: current?.acct ?? '' })} onPress={() => (tap(), router.push('/accounts'))} style={styles.tab}>
       <View style={[styles.avatarWrap, { backgroundColor: current?.color ?? colors.accent }]}>
         {current?.avatar ? <Image source={current.avatar} style={styles.avatar} /> : null}
-        {accounts.length > 1 && (
-          <View style={[styles.badge, { borderColor: colors.bg }]}>
-            <Text style={styles.badgeText}>{accounts.length}</Text>
-          </View>
-        )}
       </View>
       <Text style={[styles.label, { color: colors.muted }]}>{t('アカウント#tab')}</Text>
     </Pressable>
@@ -92,7 +87,5 @@ const styles = StyleSheet.create({
   label: { fontSize: 10, fontWeight: '600' },
   avatarWrap: { width: 26, height: 26, borderRadius: 8, overflow: 'visible' },
   avatar: { width: 26, height: 26, borderRadius: 8 },
-  badge: { position: 'absolute', right: -9, top: -6, minWidth: 16, height: 16, borderRadius: 8, borderWidth: 2, backgroundColor: '#C2410C', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   dot: { position: 'absolute', right: -3, top: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
-  badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
 });
