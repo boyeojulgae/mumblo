@@ -1,5 +1,6 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "通知を読み込めませんでした": "Couldn’t load notifications",
   "画像を大きく見る": "View image",
   "長押しで絵文字のリアクション": "Long-press to react with an emoji",
   "サーバー": "Server",

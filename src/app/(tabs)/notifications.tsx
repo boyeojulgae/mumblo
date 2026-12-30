@@ -30,12 +30,17 @@ export default function Notifications() {
   const stats = useServerStats(client, !!server?.isAdmin);
   const [data, setData] = useState<GroupedNotifications | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const listRef = useRef<FlatList<NotificationGroup>>(null);
 
   const load = useCallback(async () => {
     if (!client) return;
     try {
       setData(await client.notifications());
+      setFailed(null);
+    } catch (e) {
+      // Show why instead of spinning forever
+      setFailed(e instanceof Error ? e.message : String(e));
     } finally {
       setRefreshing(false);
     }
@@ -96,7 +101,15 @@ export default function Notifications() {
         <Text style={[styles.title, { color: colors.text }]}>{t('通知')}</Text>
         <ServerRings stats={stats} colors={colors} />
       </View>
-      {!data ? (
+      {!data && failed ? (
+        <View style={{ alignItems: 'center', marginTop: 40, gap: 12, paddingHorizontal: 24 }}>
+          <Text style={{ color: colors.text, fontWeight: '700' }}>{t('通知を読み込めませんでした')}</Text>
+          <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>{failed}</Text>
+          <Pressable onPress={() => (setFailed(null), load())} style={{ paddingHorizontal: 20, height: 38, borderRadius: 19, backgroundColor: colors.accent, justifyContent: 'center' }}>
+            <Text style={{ color: colors.onAccent, fontWeight: '700' }}>{t('もう一度')}</Text>
+          </Pressable>
+        </View>
+      ) : !data ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
       ) : (
         <FlatList

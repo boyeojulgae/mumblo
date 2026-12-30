@@ -158,6 +158,41 @@ export class ApiError extends Error {
 
 export type Feed = 'home' | 'local' | 'federated';
 
+// Turn a plain notification list into the grouped shape: favourites and boosts of the same
+// post share one row, everything else gets its own
+export function groupNotifications(list: Notification[]): GroupedNotifications {
+  const accounts = new Map<string, Account>();
+  const statuses = new Map<string, Status>();
+  const groups: NotificationGroup[] = [];
+  const byKey = new Map<string, NotificationGroup>();
+  for (const n of list) {
+    accounts.set(n.account.id, n.account);
+    if (n.status) statuses.set(n.status.id, n.status);
+    const groupable = (n.type === 'favourite' || n.type === 'reblog') && n.status;
+    const key = groupable ? `${n.type}-${n.status!.id}` : `ungrouped-${n.id}`;
+    const g = byKey.get(key);
+    if (g) {
+      g.notifications_count += 1;
+      if (!g.sample_account_ids.includes(n.account.id) && g.sample_account_ids.length < 8) g.sample_account_ids.push(n.account.id);
+      if (n.reaction) g.reactions = [...(g.reactions ?? []), n.reaction];
+      continue;
+    }
+    const ng: NotificationGroup = {
+      group_key: key,
+      notifications_count: 1,
+      type: n.type,
+      most_recent_notification_id: n.id,
+      latest_page_notification_at: n.created_at,
+      sample_account_ids: [n.account.id],
+      status_id: n.status?.id,
+      reactions: n.reaction ? [n.reaction] : undefined,
+    };
+    byKey.set(key, ng);
+    groups.push(ng);
+  }
+  return { accounts: [...accounts.values()], statuses: [...statuses.values()], notification_groups: groups };
+}
+
 export class Client {
   constructor(public readonly domain: string, private readonly token: string) {}
 
@@ -198,10 +233,23 @@ export class Client {
     return this.request<Status[]>('GET', `${path}?${q}`);
   }
 
-  notifications(params: { max_id?: string } = {}) {
+  // Grouped notifications came in Mastodon 4.3. Older servers (fedibird.com runs 4.2) answer 404,
+  // so after that we read the plain list and group it here the same way.
+  private noGroupedNotifications = false;
+
+  async notifications(params: { max_id?: string } = {}): Promise<GroupedNotifications> {
     const q = new URLSearchParams({ limit: '30', expand_accounts: 'full' });
     if (params.max_id) q.set('max_id', params.max_id);
-    return this.request<GroupedNotifications>('GET', `/api/v2/notifications?${q}`);
+    if (!this.noGroupedNotifications) {
+      try {
+        return await this.request<GroupedNotifications>('GET', `/api/v2/notifications?${q}`);
+      } catch (e) {
+        if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 410)) throw e;
+        this.noGroupedNotifications = true;
+      }
+    }
+    q.delete('expand_accounts');
+    return groupNotifications(await this.request<Notification[]>('GET', `/api/v1/notifications?${q}`));
   }
 
   account(id: string) {
