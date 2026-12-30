@@ -93,6 +93,12 @@ function QuoteBox({ status, colors }: { status: Status; colors: Palette }) {
   );
 }
 
+// Everyone in the conversation except me: the author first, then the people they mentioned
+function replyAccts(s: Status, me?: string) {
+  const people = [s.account, ...(s.mentions ?? [])].filter((p) => p.id !== me).map((p) => p.acct);
+  return [...new Set(people)].join(' ');
+}
+
 function fullTime(iso: string) {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, '0');
@@ -111,7 +117,7 @@ type Props = {
 };
 
 export const StatusCard = memo(function StatusCard({ status: wrapper, colors, onFavourite, onBoost, onBookmark, onLongPress, detail }: Props) {
-  const { settings } = useStore();
+  const { settings, current } = useStore();
   const scale = TEXT_SCALE[settings.textSize] * (detail ? 1.1 : 1);
   const status = wrapper.reblog ?? wrapper;
   const a = status.account;
@@ -188,7 +194,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
             </Text>
           )}
           <View style={styles.actions}>
-            <Pressable accessibilityLabel={t('返信')} hitSlop={8} style={styles.action} onPress={() => router.push({ pathname: '/compose', params: { replyTo: status.id, replyAcct: a.acct } })}>
+            <Pressable accessibilityLabel={t('返信')} hitSlop={8} style={styles.action} onPress={() => router.push({ pathname: '/compose', params: { replyTo: status.id, replyAcct: replyAccts(status, current?.id), replyVisibility: status.visibility } })}>
               <Icon d={ICONS.reply} color={colors.muted} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.replies_count}</Text>
             </Pressable>

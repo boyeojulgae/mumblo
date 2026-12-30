@@ -88,6 +88,24 @@ type Store = {
 
 const StoreContext = createContext<Store | null>(null);
 
+// Set only when the CI end-to-end test builds the app (never in a release build)
+const TEST_DOMAIN = process.env.EXPO_PUBLIC_TEST_DOMAIN ?? '';
+const TEST_TOKENS = (process.env.EXPO_PUBLIC_TEST_TOKENS ?? '').split(',').filter(Boolean);
+
+async function signInTestAccounts(): Promise<SavedAccount[]> {
+  const list: SavedAccount[] = [];
+  for (const token of TEST_TOKENS) {
+    try {
+      const a = await new Client(TEST_DOMAIN, token).verifyCredentials();
+      const key = `${a.id}@${TEST_DOMAIN}`;
+      await SecureStore.setItemAsync(tokenKey(key), token);
+      list.push({ key, id: a.id, domain: TEST_DOMAIN, acct: `${a.username}@${TEST_DOMAIN}`, displayName: a.display_name || a.username, avatar: a.avatar_static, color: nextAccentColor(list.map((x) => x.color)) });
+    } catch {}
+  }
+  await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list));
+  return list;
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
   const [ready, setReady] = useState(false);
@@ -103,7 +121,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         AsyncStorage.getItem(CURRENT_KEY),
         AsyncStorage.getItem(SETTINGS_KEY),
       ]);
-      const list: SavedAccount[] = savedAccounts ? JSON.parse(savedAccounts) : [];
+      let list: SavedAccount[] = savedAccounts ? JSON.parse(savedAccounts) : [];
+      // CI test builds only: sign in the test accounts from tokens given at build time
+      if (!list.length && TEST_DOMAIN && TEST_TOKENS.length) list = await signInTestAccounts();
       const key = list.find((a) => a.key === savedCurrent)?.key ?? list[0]?.key ?? null;
       setAccounts(list);
       setCurrentKey(key);
@@ -152,7 +172,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (key: string) => {
       const account = accounts.find((a) => a.key === key);
       const t = await SecureStore.getItemAsync(tokenKey(key));
-      if (account && t) await revokeToken(account.domain, t);
+      // Test builds keep the token alive on the server, since it lives in the repo's secrets
+      if (account && t && !TEST_TOKENS.length) await revokeToken(account.domain, t);
       await SecureStore.deleteItemAsync(tokenKey(key));
       const rest = accounts.filter((a) => a.key !== key);
       await saveAccounts(rest);

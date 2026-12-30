@@ -1,0 +1,92 @@
+name: End-to-end test (simulator, test accounts)
+
+# Signs in the two test accounts on pulpunte-chinpun.xyz, drives the app with Maestro and
+# keeps the screenshots on the e2e-<flow> branch. Posts are "mentioned only" between the
+# test accounts and are deleted at the end.
+on:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: Flow file in .maestro (or "all")
+        default: all
+
+permissions:
+  contents: write
+
+env:
+  TEST_DOMAIN: pulpunte-chinpun.xyz
+
+jobs:
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Look up the test accounts
+        env:
+          T1: ${{ secrets.MUMBLO_TEST_TOKEN }}
+          T2: ${{ secrets.MUMBLO_TEST_TOKEN_2 }}
+        run: |
+          u1=$(curl -fsS -H "Authorization: Bearer $T1" "https://$TEST_DOMAIN/api/v1/accounts/verify_credentials" | jq -r .username)
+          u2=$(curl -fsS -H "Authorization: Bearer $T2" "https://$TEST_DOMAIN/api/v1/accounts/verify_credentials" | jq -r .username)
+          echo "ACCT1=$u1@$TEST_DOMAIN" >> $GITHUB_ENV
+          echo "ACCT2=$u2@$TEST_DOMAIN" >> $GITHUB_ENV
+          echo "ACCT2_USER=$u2" >> $GITHUB_ENV
+          echo "RUN=$(date +%H%M%S)" >> $GITHUB_ENV
+          echo "RUN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_ENV
+          echo "Test accounts: $u1, $u2"
+      - run: npx expo prebuild --platform ios --clean
+        env:
+          CI: 1
+      - name: Build for the simulator (test build; the app never leaves this machine)
+        env:
+          EXPO_PUBLIC_TEST_DOMAIN: ${{ env.TEST_DOMAIN }}
+          EXPO_PUBLIC_TEST_TOKENS: ${{ secrets.MUMBLO_TEST_TOKEN }},${{ secrets.MUMBLO_TEST_TOKEN_2 }}
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Mumblo.xcworkspace -scheme Mumblo -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 20
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+      - name: Run the flows
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in d.values() for x in r if x['name'].startswith('iPhone 1') and 'Pro Max' in x['name']))")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/Mumblo.app
+          mkdir -p out
+          FLOWS=".maestro"; [ "${{ inputs.flow }}" != "all" ] && FLOWS=".maestro/${{ inputs.flow }}"
+          cd out
+          maestro --device "$UDID" test ../$FLOWS -e ACCT1="$ACCT1" -e ACCT2="$ACCT2" -e ACCT2_USER="$ACCT2_USER" -e RUN="$RUN" \
+            --format junit --output report.xml --debug-output debug 2>&1 | tee maestro.log || echo "FLOWS FAILED" | tee -a maestro.log
+          find debug -name '*.png' -exec cp {} . \; 2>/dev/null || true
+          rm -rf debug
+          ls
+      - name: Delete the test posts
+        if: always()
+        env:
+          T1: ${{ secrets.MUMBLO_TEST_TOKEN }}
+          T2: ${{ secrets.MUMBLO_TEST_TOKEN_2 }}
+        run: |
+          for T in "$T1" "$T2"; do
+            id=$(curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/verify_credentials" | jq -r .id)
+            curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/$id/statuses?limit=40" \
+              | jq -r --arg s "$RUN_START" '.[] | select(.created_at >= $s) | .id' \
+              | while read sid; do curl -fsS -X DELETE -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/statuses/$sid" > /dev/null && echo "deleted $sid"; done
+          done
+      - name: Keep the screenshots on a branch
+        if: always()
+        run: |
+          cd out
+          git init -q -b "e2e-${{ inputs.flow }}"
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "E2E results for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "e2e-${{ inputs.flow }}"

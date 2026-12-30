@@ -95,14 +95,22 @@ function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll'; color: st
   );
 }
 
+// A reply is never more public than the post it answers (as on Mastodon's web)
+const VIS_ORDER: Status['visibility'][] = ['public', 'unlisted', 'private', 'direct'];
+function stricter(a: Status['visibility'], b?: Status['visibility']) {
+  if (!b || !VIS_ORDER.includes(b)) return a;
+  return VIS_ORDER.indexOf(b) > VIS_ORDER.indexOf(a) ? b : a;
+}
+
 export default function Compose() {
   const insets = useSafeAreaInsets();
   const { client, colors, current, settings } = useStore();
-  const { replyTo, replyAcct, direct, quoteId, mention } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; direct?: string; quoteId?: string; mention?: string }>();
-  const to = replyAcct ?? mention;
-  const [text, setText] = useState(to ? `@${to} ` : '');
+  const { replyTo, replyAcct, replyVisibility, direct, quoteId, mention } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; replyVisibility?: Status['visibility']; direct?: string; quoteId?: string; mention?: string }>();
+  // replyAcct can hold several people (everyone in the conversation), separated by spaces
+  const to = (replyAcct ?? mention ?? '').split(' ').filter(Boolean);
+  const [text, setText] = useState(to.length ? to.map((a) => `@${a}`).join(' ') + ' ' : '');
   const [cw, setCw] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<Status['visibility']>(direct ? 'direct' : settings.defaultVisibility);
+  const [visibility, setVisibility] = useState<Status['visibility']>(direct ? 'direct' : stricter(settings.defaultVisibility, replyVisibility));
   const [busy, setBusy] = useState(false);
   const [media, setMedia] = useState<Attachment[]>([]);
   const [poll, setPoll] = useState<{ options: string[]; expiresIn: number; multiple: boolean } | null>(process.env.EXPO_PUBLIC_UI_TEST === 'compose-poll' ? { options: ['', ''], expiresIn: 86400, multiple: false } : null);

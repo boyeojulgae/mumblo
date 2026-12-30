@@ -1,0 +1,57 @@
+# Two test accounts talk privately ("mentioned only"): post, notification, detail,
+# favourite, emoji reaction, boost menu, reply. The workflow deletes the posts afterwards.
+appId: xyz.pulpunte-chinpun.mumblo
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Notifications"
+    timeout: 60000
+- tapOn: { text: "Post" }
+- waitForAnimationToEnd
+- inputText: "@${ACCT2_USER} Mumblo e2e ${RUN}"
+- tapOn: { text: "Visibility" }
+- waitForAnimationToEnd
+- takeScreenshot: 20-visibility-sheet
+- tapOn: { text: "Mentioned only" }
+- waitForAnimationToEnd
+- takeScreenshot: 21-compose-ready
+# Never post publicly: stop here unless the chip now says "Mentioned only"
+- assertVisible: "Mentioned only"
+- tapOn: { text: "Post", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 22-after-post
+- tapOn: { text: "Switch account.*" }
+- waitForAnimationToEnd
+- tapOn: { text: "@${ACCT2}" }
+- waitForAnimationToEnd
+- tapOn: { text: "Notifications" }
+- extendedWaitUntil:
+    visible: ".*Mumblo e2e ${RUN}.*"
+    timeout: 30000
+- takeScreenshot: 23-notification
+- tapOn: { text: ".*Mumblo e2e ${RUN}.*" }
+- waitForAnimationToEnd
+- takeScreenshot: 24-detail
+- tapOn: { text: "Favourite", index: 0, optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 25-favourited
+- longPressOn: { text: "Favourite", index: 0, optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 26-reaction-picker
+- tapOn: { text: "React with .*", index: 0, optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 27-reacted
+- tapOn: { text: "Boost", index: 0, optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 28-boost-menu
+- tapOn: { point: "50%,15%", optional: true }
+- waitForAnimationToEnd
+- tapOn: { text: "Reply", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 29-reply-compose
+- assertVisible: "Mentioned only"
+- inputText: "reply ${RUN}"
+- tapOn: { text: "Post", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 30-after-reply
