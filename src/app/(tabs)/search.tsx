@@ -12,6 +12,7 @@ import type { Account, SearchResults, Status, Tag } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
+import { t } from '@/lib/i18n';
 
 type Kind = 'all' | 'statuses' | 'accounts' | 'hashtags';
 const KINDS: [Kind, string][] = [
@@ -55,11 +56,11 @@ export default function Search() {
     const add = (heading: string, items: Row[]) => {
       if (items.length === 0) return;
       if (kind === 'all') rows.push({ key: `h-${heading}`, heading });
-      rows.push(...(kind === 'all' ? items.slice(0, heading === '投稿' ? 20 : 5) : items));
+      rows.push(...(kind === 'all' ? items.slice(0, heading === t('投稿') ? 20 : 5) : items));
     };
-    add('アカウント', results.accounts.map((a) => ({ key: `a-${a.id}`, account: a })));
-    add('ハッシュタグ', results.hashtags.map((t) => ({ key: `t-${t.name}`, tag: t })));
-    add('投稿', results.statuses.map((s) => ({ key: `s-${s.id}`, status: s })));
+    add(t('アカウント'), results.accounts.map((a) => ({ key: `a-${a.id}`, account: a })));
+    add(t('ハッシュタグ'), results.hashtags.map((h) => ({ key: `t-${h.name}`, tag: h })));
+    add(t('投稿'), results.statuses.map((s) => ({ key: `s-${s.id}`, status: s })));
   }
 
   const renderItem = ({ item }: { item: Row }) => {
@@ -81,16 +82,16 @@ export default function Search() {
       );
     }
     if (item.tag) {
-      const t = item.tag;
-      const uses = t.history?.slice(0, 7).reduce((n, h) => n + Number(h.uses), 0);
+      const tag = item.tag;
+      const uses = tag.history?.slice(0, 7).reduce((n, h) => n + Number(h.uses), 0);
       return (
-        <Pressable onPress={() => router.push({ pathname: '/tag/[name]', params: { name: t.name } })} style={[styles.row, { borderBottomColor: colors.line }]}>
+        <Pressable onPress={() => router.push({ pathname: '/tag/[name]', params: { name: tag.name } })} style={[styles.row, { borderBottomColor: colors.line }]}>
           <View style={[styles.tagIcon, { backgroundColor: colors.accentSoft }]}>
             <Text style={{ color: colors.accentText, fontSize: 18, fontWeight: '700' }}>#</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }}>#{t.name}</Text>
-            {uses !== undefined && <Text style={{ color: colors.muted, fontSize: 12 }}>この1週間で {uses} 件</Text>}
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }}>#{tag.name}</Text>
+            {uses !== undefined && <Text style={{ color: colors.muted, fontSize: 12 }}>{t('この1週間で {n} 件', { n: uses })}</Text>}
           </View>
         </Pressable>
       );
@@ -101,18 +102,18 @@ export default function Search() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + 10 }]}>
-      <Text style={[styles.title, { color: colors.text }]}>検索</Text>
+      <Text style={[styles.title, { color: colors.text }]}>{t('検索')}</Text>
       <TextInput
         value={q}
         onChangeText={setQ}
         onSubmitEditing={() => run()}
         returnKeyType="search"
-        placeholder="キーワード、@アカウント、#ハッシュタグ"
+        placeholder={t('キーワード、@アカウント、#ハッシュタグ')}
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}
         clearButtonMode="while-editing"
-        accessibilityLabel="検索する言葉"
+        accessibilityLabel={t('検索する言葉')}
         style={[styles.input, { color: colors.text, backgroundColor: colors.surface }]}
       />
       <View style={styles.kinds}>
@@ -127,7 +128,7 @@ export default function Search() {
             accessibilityState={{ selected: k === kind }}
             style={[styles.kind, { backgroundColor: k === kind ? colors.accent : colors.surface }]}
           >
-            <Text style={{ color: k === kind ? colors.onAccent : colors.text, fontSize: 13, fontWeight: '600' }}>{label}</Text>
+            <Text style={{ color: k === kind ? colors.onAccent : colors.text, fontSize: 13, fontWeight: '600' }}>{t(label)}</Text>
           </Pressable>
         ))}
       </View>
@@ -143,11 +144,11 @@ export default function Search() {
           renderItem={renderItem}
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 40 }}
-          ListEmptyComponent={<Text style={[styles.note, { color: colors.muted }]}>見つかりませんでした</Text>}
+          ListEmptyComponent={<Text style={[styles.note, { color: colors.muted }]}>{t('見つかりませんでした')}</Text>}
           ListFooterComponent={
             results.statuses.length === 0 && (kind === 'all' || kind === 'statuses') ? (
               <Text style={[styles.note, { color: colors.muted }]}>
-                {server?.boyeodon ? 'Boyeodon では、自分の投稿の中身を検索できます。' : 'このサーバーでは、投稿の中身の検索が使えないことがあります(Elasticsearch が必要です)。'}
+                {server?.boyeodon ? t('Boyeodon では、自分の投稿の中身を検索できます。') : t('このサーバーでは、投稿の中身の検索が使えないことがあります(Elasticsearch が必要です)。')}
               </Text>
             ) : undefined
           }
@@ -155,7 +156,7 @@ export default function Search() {
       ) : (
         <View style={styles.center}>
           <Boyeo size={80} mumbling />
-          <Text style={[styles.note, { color: colors.muted }]}>アカウント、ハッシュタグ、投稿を探せます</Text>
+          <Text style={[styles.note, { color: colors.muted }]}>{t('アカウント、ハッシュタグ、投稿を探せます')}</Text>
         </View>
       )}
 

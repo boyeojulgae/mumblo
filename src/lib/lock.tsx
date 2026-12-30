@@ -7,16 +7,17 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Boyeo } from '@/components/Boyeo';
 import { useStore } from '@/lib/store';
+import { t } from './i18n';
 
 export async function biometricLabel() {
   const types = await LocalAuthentication.supportedAuthenticationTypesAsync().catch((): LocalAuthentication.AuthenticationType[] => []);
   if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) return 'Face ID';
   if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) return 'Touch ID';
-  return 'パスコード';
+  return t('パスコード');
 }
 
-export async function authenticate(reason = 'Mumblo のロックを解除') {
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage: reason, cancelLabel: 'キャンセル', disableDeviceFallback: false }).catch(() => null);
+export async function authenticate(reason = t('Mumblo のロックを解除')) {
+  const r = await LocalAuthentication.authenticateAsync({ promptMessage: reason, cancelLabel: t('キャンセル'), disableDeviceFallback: false }).catch(() => null);
   return !!r?.success;
 }
 
@@ -54,9 +55,9 @@ export function LockGate({ children }: { children: ReactNode }) {
       {on && locked && (
         <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: colors.bg }]}>
           <Boyeo size={88} />
-          <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 16 }}>Mumblo はロック中</Text>
+          <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 16 }}>{t('Mumblo はロック中')}</Text>
           <Pressable onPress={unlock} style={[styles.btn, { backgroundColor: colors.accent }]}>
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>ロックを解除</Text>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{t('ロックを解除')}</Text>
           </Pressable>
         </View>
       )}

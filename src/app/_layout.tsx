@@ -26,6 +26,7 @@ function RootStack() {
           <Stack.Screen name="server" />
           <Stack.Screen name="tag/[name]" />
           <Stack.Screen name="profile/[id]" />
+          <Stack.Screen name="status/[id]" />
           <Stack.Screen name="game" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />

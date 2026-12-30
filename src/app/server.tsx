@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { boyeodonVersion } from '@/lib/mastodon';
 import { useServerInfo, useServerStats, WARN_PERCENT } from '@/lib/server';
 import { useStore } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 const gb = (bytes?: number | null) => (bytes == null ? '—' : `${(bytes / 1024 ** 3).toFixed(1)} GB`);
 const mb = (bytes?: number | null) => (bytes == null ? '—' : `${Math.round(bytes / 1024 ** 2)} MB`);
@@ -17,9 +18,9 @@ export default function Server() {
 
   const meters = stats
     ? [
-        { label: 'CPU', pct: stats.cpu?.usage_percent ?? 0, detail: stats.load_average ? `負荷 ${stats.load_average.map((n) => n.toFixed(2)).join(' / ')}` : '', color: '#0E7C7B' },
-        { label: 'メモリ', pct: stats.memory?.used_percent ?? 0, detail: `${gb(stats.memory?.used_bytes)} / ${gb(stats.memory?.total_bytes)}`, color: '#2F6FB5' },
-        { label: 'ディスク', pct: stats.disk?.used_percent ?? 0, detail: `${gb(stats.disk?.used_bytes)} / ${gb(stats.disk?.total_bytes)}`, color: '#C27A1A' },
+        { label: 'CPU', pct: stats.cpu?.usage_percent ?? 0, detail: stats.load_average ? t('負荷 {v0}', { v0: stats.load_average.map((n) => n.toFixed(2)).join(' / ') }) : '', color: '#0E7C7B' },
+        { label: t('メモリ'), pct: stats.memory?.used_percent ?? 0, detail: `${gb(stats.memory?.used_bytes)} / ${gb(stats.memory?.total_bytes)}`, color: '#2F6FB5' },
+        { label: t('ディスク'), pct: stats.disk?.used_percent ?? 0, detail: `${gb(stats.disk?.used_bytes)} / ${gb(stats.disk?.total_bytes)}`, color: '#C27A1A' },
       ]
     : [];
   const jobs = stats?.sidekiq;
@@ -30,20 +31,20 @@ export default function Server() {
     <View style={[styles.root, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 80 }}>
-          <Text style={{ color: colors.accentText, fontSize: 15 }}>‹ 戻る</Text>
+          <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('‹ 戻る')}</Text>
         </Pressable>
-        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>サーバーの状態</Text>
-        <Text style={{ width: 80, textAlign: 'right', color: colors.accentText, fontSize: 11, fontWeight: '600' }}>1秒ごと</Text>
+        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{t('サーバーの状態')}</Text>
+        <Text style={{ width: 80, textAlign: 'right', color: colors.accentText, fontSize: 11, fontWeight: '600' }}>{t('1秒ごと')}</Text>
       </View>
 
       {!server?.boyeodon ? (
         <View style={[styles.card, { backgroundColor: colors.raised, margin: 16, alignItems: 'center', gap: 10 }]}>
-          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>この機能は Boyeodon 専用です</Text>
-          <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' }}>接続しているサーバー({current?.domain})は Boyeodon ではないため、サーバーの状態を表示できません。</Text>
+          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>{t('この機能は Boyeodon 専用です')}</Text>
+          <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 22, textAlign: 'center' }}>{t('接続しているサーバー({domain})は Boyeodon ではないため、サーバーの状態を表示できません。', { domain: current?.domain ?? '' })}</Text>
         </View>
       ) : !server.isAdmin ? (
         <View style={[styles.card, { backgroundColor: colors.raised, margin: 16 }]}>
-          <Text style={{ color: colors.muted, fontSize: 14 }}>サーバーの状態は、管理者のアカウントでだけ見られます。</Text>
+          <Text style={{ color: colors.muted, fontSize: 14 }}>{t('サーバーの状態は、管理者のアカウントでだけ見られます。')}</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
@@ -57,7 +58,7 @@ export default function Server() {
 
           {warnings > 0 && (
             <View style={[styles.card, { backgroundColor: '#FFF1E8', borderColor: '#F3C3A4', borderWidth: 1 }]}>
-              <Text style={{ color: '#9A3412', fontWeight: '700', fontSize: 14 }}>⚠ 注意が必要な項目が {warnings} つあります</Text>
+              <Text style={{ color: '#9A3412', fontWeight: '700', fontSize: 14 }}>⚠ {t('注意が必要な項目が {n} つあります', { n: warnings })}</Text>
             </View>
           )}
 
@@ -82,15 +83,15 @@ export default function Server() {
           {jobs && (
             <View style={[styles.card, { backgroundColor: colors.raised, gap: 10, borderWidth: stuck ? 1 : 0, borderColor: '#F3C3A4' }]}>
               <View style={styles.meterTop}>
-                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 14 }}>ジョブ(Sidekiq)</Text>
-                <Text style={{ color: stuck ? '#9A3412' : colors.accentText, fontSize: 12, fontWeight: '700' }}>{stuck ? '詰まっています' : '順調'}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 14 }}>{t('ジョブ(Sidekiq)')}</Text>
+                <Text style={{ color: stuck ? '#9A3412' : colors.accentText, fontSize: 12, fontWeight: '700' }}>{stuck ? t('詰まっています') : t('順調')}</Text>
               </View>
               <View style={styles.jobs}>
                 {[
-                  ['待機中', jobs.enqueued, stuck],
-                  ['再試行', jobs.retries, false],
-                  ['失敗', jobs.dead, false],
-                  ['処理/分', jobs.processed_per_minute ?? '—', false],
+                  [t('待機中'), jobs.enqueued, stuck],
+                  [t('再試行'), jobs.retries, false],
+                  [t('失敗'), jobs.dead, false],
+                  [t('処理/分'), jobs.processed_per_minute ?? '—', false],
                 ].map(([label, value, bad]) => (
                   <View key={String(label)} style={{ flex: 1 }}>
                     <Text style={{ color: colors.muted, fontSize: 11 }}>{label}</Text>
@@ -98,12 +99,12 @@ export default function Server() {
                   </View>
                 ))}
               </View>
-              {jobs.default_latency_seconds > 60 && <Text style={{ color: colors.muted, fontSize: 12 }}>いちばん古いジョブは {Math.round(jobs.default_latency_seconds / 60)} 分前から待っています。</Text>}
+              {jobs.default_latency_seconds > 60 && <Text style={{ color: colors.muted, fontSize: 12 }}>{t('いちばん古いジョブは {n} 分前から待っています。', { n: Math.round(jobs.default_latency_seconds / 60) })}</Text>}
             </View>
           )}
 
           <Text style={{ color: colors.muted, fontSize: 12, marginHorizontal: 4 }}>
-            データベース {gb(stats?.database_bytes)} ・ Redis {mb(stats?.redis_bytes)}
+            {t('データベース')} {gb(stats?.database_bytes)} ・ Redis {mb(stats?.redis_bytes)}
           </Text>
         </ScrollView>
       )}

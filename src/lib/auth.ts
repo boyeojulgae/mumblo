@@ -9,6 +9,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
 import { Client, type Account } from './mastodon';
+import { t } from './i18n';
 
 export const SCOPES = 'read write follow admin:read';
 
@@ -38,7 +39,7 @@ async function registerApp(domain: string, redirectUri: string): Promise<AppRegi
       website: 'https://github.com/boyeojulgae/mumblo',
     }),
   });
-  if (!res.ok) throw new Error(`サーバーにアプリを登録できませんでした(HTTP ${res.status})`);
+  if (!res.ok) throw new Error(t('サーバーにアプリを登録できませんでした(HTTP {v0})', { v0: res.status }));
   const json = (await res.json()) as AppRegistration;
   const registration = { client_id: json.client_id, client_secret: json.client_secret };
   await AsyncStorage.setItem(key, JSON.stringify(registration));
@@ -49,7 +50,7 @@ export type SignInResult = { domain: string; token: string; account: Account };
 
 export async function signIn(rawDomain: string): Promise<SignInResult | null> {
   const domain = normalizeDomain(rawDomain);
-  if (!domain || !domain.includes('.')) throw new Error('サーバーのアドレスを入れてください(例: mastodon.social)');
+  if (!domain || !domain.includes('.')) throw new Error(t('サーバーのアドレスを入れてください(例: mastodon.social)'));
 
   const redirectUri = Linking.createURL('oauth');
   const app = await registerApp(domain, redirectUri);
@@ -68,7 +69,7 @@ export async function signIn(rawDomain: string): Promise<SignInResult | null> {
   if (result.type !== 'success') return null;
 
   const code = Linking.parse(result.url).queryParams?.code;
-  if (typeof code !== 'string') throw new Error('サーバーから認可コードが返ってきませんでした');
+  if (typeof code !== 'string') throw new Error(t('サーバーから認可コードが返ってきませんでした'));
 
   const tokenRes = await fetch(`https://${domain}/oauth/token`, {
     method: 'POST',
@@ -82,7 +83,7 @@ export async function signIn(rawDomain: string): Promise<SignInResult | null> {
       scope: SCOPES,
     }),
   });
-  if (!tokenRes.ok) throw new Error(`ログインできませんでした(HTTP ${tokenRes.status})`);
+  if (!tokenRes.ok) throw new Error(t('ログインできませんでした(HTTP {v0})', { v0: tokenRes.status }));
   const { access_token: token } = (await tokenRes.json()) as { access_token: string };
 
   const account = await new Client(domain, token).verifyCredentials();

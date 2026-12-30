@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Boyeo } from '@/components/Boyeo';
 import { BUBBLE_COLORS } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
 // もごもごキャッチ: catch everyone's mumbles, dodge the grey spam.
 // Opened by tapping the version in Settings seven times.
@@ -103,14 +104,14 @@ export default function Game() {
       <View style={[styles.hill, { bottom: -150, backgroundColor: '#2E9A64' }]} />
 
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} accessibilityLabel="とじる" style={styles.close}>
+        <Pressable onPress={() => router.back()} accessibilityLabel={t('とじる')} style={styles.close}>
           <Text style={{ color: '#FFFFFF', fontSize: 20 }}>×</Text>
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={styles.small}>もごもご</Text>
+          <Text style={styles.small}>{t('もごもご')}</Text>
           <Text style={styles.score}>{s.score}</Text>
         </View>
-        <Text style={styles.hearts} accessibilityLabel={`のこり ${s.lives}`}>
+        <Text style={styles.hearts} accessibilityLabel={t('のこり {v0}', { v0: s.lives })}>
           {'♥'.repeat(Math.max(0, s.lives)) + '♡'.repeat(3 - Math.max(0, s.lives))}
         </Text>
       </View>
@@ -135,24 +136,24 @@ export default function Game() {
           {phase === 'ready' ? (
             <>
               <Boyeo size={150} />
-              <Text style={styles.title}>もごもごキャッチ</Text>
-              <Text style={styles.lead}>指で boyeo くんを左右に動かして、{'\n'}みんなのもごもごを受け止めよう。{'\n'}灰色のスパムに当たると ♥ が減るよ。</Text>
+              <Text style={styles.title}>{t('もごもごキャッチ')}</Text>
+              <Text style={styles.lead}>{t('指で boyeo くんを左右に動かして、\nみんなのもごもごを受け止めよう。\n灰色のスパムに当たると ♥ が減るよ。')}</Text>
               <Pressable onPress={start} style={styles.button}>
-                <Text style={styles.buttonText}>はじめる</Text>
+                <Text style={styles.buttonText}>{t('はじめる')}</Text>
               </Pressable>
-              <Text style={styles.small}>ベスト {best} もごもご</Text>
+              <Text style={styles.small}>{t('ベスト {n} もごもご', { n: best })}</Text>
             </>
           ) : (
             <>
-              <Text style={styles.small}>おしまい！</Text>
+              <Text style={styles.small}>{t('おしまい！')}</Text>
               <Text style={[styles.score, { fontSize: 64 }]}>{s.score}</Text>
-              <Text style={styles.small}>もごもご受け止めた</Text>
-              <Text style={{ color: '#F2B544', fontWeight: '700', marginTop: 6 }}>{newBest ? 'ベストを更新！' : `ベスト ${best} もごもご`}</Text>
+              <Text style={styles.small}>{t('もごもご受け止めた')}</Text>
+              <Text style={{ color: '#F2B544', fontWeight: '700', marginTop: 6 }}>{newBest ? t('ベストを更新！') : t('ベスト {v0} もごもご', { v0: best })}</Text>
               <Pressable onPress={start} style={styles.button}>
-                <Text style={styles.buttonText}>もう一度</Text>
+                <Text style={styles.buttonText}>{t('もう一度')}</Text>
               </Pressable>
               <Pressable onPress={() => router.back()} style={{ height: 44, justifyContent: 'center' }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>設定に戻る</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>{t('設定に戻る')}</Text>
               </Pressable>
             </>
           )}

@@ -2,14 +2,17 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountMenu } from '@/components/AccountMenu';
+import { ComposeButton } from '@/components/ComposeButton';
+import { EmojiText, RichText } from '@/components/RichText';
+import { lang, t } from '@/lib/i18n';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { StatusCard } from '@/components/StatusCard';
 import { tap } from '@/lib/haptics';
-import { Client, htmlToText, type Account, type Relationship, type Status } from '@/lib/mastodon';
+import { Client, type Account, type Relationship, type Status } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
@@ -21,7 +24,7 @@ const KINDS: { key: Kind; label: string }[] = [
   { key: 'media', label: 'メディア' },
 ];
 
-const count = (n?: number) => (n == null ? '–' : n >= 10000 ? `${(n / 10000).toFixed(1)}万` : n.toLocaleString());
+const count = (n?: number) => (n == null ? '–' : n >= 10000 ? (lang() === 'en' ? `${(n / 1000).toFixed(1)}K` : `${(n / 10000).toFixed(1)}万`) : n.toLocaleString());
 
 // A user's profile, opened by tapping an avatar
 export default function Profile() {
@@ -67,8 +70,16 @@ export default function Profile() {
     setStatuses((list) => [...(list ?? []), ...older.filter((o) => !list?.some((s) => s.id === o.id))]);
   };
 
-  const toggleFollow = async () => {
+  const toggleFollow = async (confirmed = false): Promise<void> => {
     if (!client || !rel || busy) return;
+    // Unfollowing asks first, like blocking
+    if ((rel.following || rel.requested) && !confirmed) {
+      const name = account?.display_name || account?.username || '';
+      return Alert.alert(rel.following ? t('{name} さんのフォローを外しますか？', { name }) : t('フォローのリクエストを取り消しますか？'), undefined, [
+        { text: t('キャンセル'), style: 'cancel' },
+        { text: rel.following ? t('フォローを外す') : t('取り消す'), style: 'destructive', onPress: () => toggleFollow(true) },
+      ]);
+    }
     tap();
     setBusy(true);
     try {
@@ -78,7 +89,7 @@ export default function Profile() {
     setBusy(false);
   };
 
-  const followLabel = rel?.following ? 'フォロー中' : rel?.requested ? 'リクエスト済み' : rel?.followed_by ? 'フォローバック' : 'フォロー';
+  const followLabel = rel?.following ? t('フォロー中') : rel?.requested ? t('リクエスト済み') : rel?.followed_by ? t('フォローバック') : t('フォロー');
   const filled = !(rel?.following || rel?.requested);
 
   const header = account ? (
@@ -93,10 +104,10 @@ export default function Profile() {
           <Image source={account.avatar_static} style={[styles.avatar, { borderColor: colors.bg }]} />
           {isMe ? (
             <Pressable onPress={() => WebBrowser.openBrowserAsync(`https://${current!.domain}/settings/profile`)} style={[styles.btn, { borderColor: colors.line }]}>
-              <Text style={{ color: colors.text, fontWeight: '700' }}>プロフィールを編集</Text>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>{t('プロフィールを編集')}</Text>
             </Pressable>
           ) : rel ? (
-            <Pressable onPress={toggleFollow} disabled={busy} style={[styles.btn, filled ? { backgroundColor: colors.accent, borderColor: colors.accent } : { borderColor: colors.line }]}>
+            <Pressable onPress={() => toggleFollow()} disabled={busy} style={[styles.btn, filled ? { backgroundColor: colors.accent, borderColor: colors.accent } : { borderColor: colors.line }]}>
               <Text style={{ color: filled ? '#fff' : colors.text, fontWeight: '700' }}>{followLabel}</Text>
             </Pressable>
           ) : null}
@@ -108,38 +119,38 @@ export default function Profile() {
         </Text>
         <Text style={{ color: colors.muted, fontSize: 14 }}>
           @{account.acct}
-          {rel?.followed_by && !isMe ? '  ·  フォローされています' : ''}
-          {rel?.muting ? '  ·  ミュート中' : ''}
-          {rel?.blocking ? '  ·  ブロック中' : ''}
+          {rel?.followed_by && !isMe ? t('  ·  フォローされています') : ''}
+          {rel?.muting ? t('  ·  ミュート中') : ''}
+          {rel?.blocking ? t('  ·  ブロック中') : ''}
         </Text>
-        {!!account.note && <Text style={[styles.note, { color: colors.text }]}>{htmlToText(account.note)}</Text>}
+        {!!account.note && <RichText html={account.note} emojis={account.emojis} linkColor={colors.accentText} style={[styles.note, { color: colors.text }]} />}
         {account.fields?.map((f) => (
           <View key={f.name} style={[styles.field, { borderColor: colors.line }]}>
             <Text style={{ color: colors.muted, fontSize: 13, width: 96 }} numberOfLines={1}>
               {f.name}
             </Text>
-            <Text style={{ color: f.verified_at ? colors.accentText : colors.text, fontSize: 13, flex: 1 }} numberOfLines={2}>
-              {f.verified_at ? '✓ ' : ''}
-              {htmlToText(f.value)}
-            </Text>
+            <View style={{ flex: 1, flexDirection: 'row' }}>
+              {f.verified_at ? <Text style={{ color: colors.accentText, fontSize: 13 }}>✓ </Text> : null}
+              <RichText html={f.value} emojis={account.emojis} linkColor={colors.accentText} style={{ color: colors.text, fontSize: 13, flex: 1 }} numberOfLines={2} emojiSize={15} />
+            </View>
           </View>
         ))}
         <View style={styles.counts}>
           <Text style={{ color: colors.muted }}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.statuses_count)}</Text> 投稿
+            <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.statuses_count)}</Text> {t('投稿')}
           </Text>
           <Text style={{ color: colors.muted }}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.following_count)}</Text> フォロー
+            <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.following_count)}</Text> {t('フォロー#count')}
           </Text>
           <Text style={{ color: colors.muted }}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.followers_count)}</Text> フォロワー
+            <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.followers_count)}</Text> {t('フォロワー')}
           </Text>
         </View>
       </View>
       <View style={[styles.kinds, { borderBottomColor: colors.line }]}>
         {KINDS.map((k) => (
           <Pressable key={k.key} onPress={() => setKind(k.key)} style={[styles.kind, kind === k.key && { borderBottomColor: colors.accent }]}>
-            <Text style={{ color: kind === k.key ? colors.text : colors.muted, fontWeight: kind === k.key ? '700' : '500' }}>{k.label}</Text>
+            <Text style={{ color: kind === k.key ? colors.text : colors.muted, fontWeight: kind === k.key ? '700' : '500' }}>{t(k.label)}</Text>
           </Pressable>
         ))}
       </View>
@@ -151,12 +162,12 @@ export default function Profile() {
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 70 }}>
-          <Text style={{ color: colors.accentText, fontSize: 15 }}>‹ 戻る</Text>
+          <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('‹ 戻る')}</Text>
         </Pressable>
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
           {account ? account.display_name || account.username : ''}
         </Text>
-        <Pressable onPress={() => account && setMenu(true)} hitSlop={10} style={{ width: 70, alignItems: 'flex-end' }} accessibilityLabel="その他の操作" testID="profile-menu">
+        <Pressable onPress={() => account && setMenu(true)} hitSlop={10} style={{ width: 70, alignItems: 'flex-end' }} accessibilityLabel={t('その他の操作')} testID="profile-menu">
           <Text style={{ color: colors.text, fontSize: 22, fontWeight: '700', lineHeight: 24 }}>⋯</Text>
         </Pressable>
       </View>
@@ -170,10 +181,11 @@ export default function Profile() {
           renderItem={({ item }) => <StatusCard status={item} colors={colors} onFavourite={actions.favourite} onBoost={actions.boost} onBookmark={actions.bookmark} onLongPress={setPicking} />}
           onEndReached={loadMore}
           onEndReachedThreshold={0.6}
-          ListEmptyComponent={statuses ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30 }}>まだ投稿がありません</Text> : undefined}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+          ListEmptyComponent={statuses ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30 }}>{t('まだ投稿がありません')}</Text> : undefined}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
         />
       )}
+      {account && <ComposeButton mention={isMe ? undefined : account.acct} bottom={insets.bottom + 14} />}
       {account && client && (
         <AccountMenu visible={menu} onClose={() => setMenu(false)} account={account} rel={rel} setRel={setRel} client={client} isMe={isMe} colors={colors} />
       )}

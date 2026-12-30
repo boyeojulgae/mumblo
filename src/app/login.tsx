@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Boyeo } from '@/components/Boyeo';
 import { useStore } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 export default function Login() {
   const { addAccount, colors, current } = useStore();
@@ -30,31 +31,31 @@ export default function Login() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.inner}>
         {current && (
           <Pressable onPress={() => router.back()} style={styles.cancel} hitSlop={8}>
-            <Text style={{ color: colors.accentText, fontSize: 15 }}>キャンセル</Text>
+            <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('キャンセル')}</Text>
           </Pressable>
         )}
         <View style={styles.hero}>
           <Boyeo size={110} />
           <Text style={[styles.title, { color: colors.text }]}>Mumblo</Text>
-          <Text style={[styles.lead, { color: colors.muted }]}>使っている Mastodon のサーバーを入れてください</Text>
+          <Text style={[styles.lead, { color: colors.muted }]}>{t('使っている Mastodon のサーバーを入れてください')}</Text>
         </View>
         <View style={styles.form}>
           <TextInput
             value={domain}
             onChangeText={setDomain}
-            placeholder="例: pulpunte-chinpun.xyz"
+            placeholder={t('例: pulpunte-chinpun.xyz')}
             placeholderTextColor={colors.muted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
             returnKeyType="go"
             onSubmitEditing={submit}
-            accessibilityLabel="サーバーのアドレス"
+            accessibilityLabel={t('サーバーのアドレス')}
             style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.line }]}
           />
           {error && <Text style={[styles.error, { color: colors.warn }]}>{error}</Text>}
           <Pressable onPress={submit} disabled={busy || !domain.trim()} style={[styles.button, { backgroundColor: colors.accent, opacity: busy || !domain.trim() ? 0.6 : 1 }]}>
-            {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.buttonText, { color: colors.onAccent }]}>ログイン</Text>}
+            {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={[styles.buttonText, { color: colors.onAccent }]}>{t('ログイン')}</Text>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>

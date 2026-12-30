@@ -9,6 +9,7 @@ import type { Status } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
+import { t } from '@/lib/i18n';
 
 // Posts with one hashtag, opened from Search
 export default function TagTimeline() {
@@ -35,7 +36,7 @@ export default function TagTimeline() {
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 70 }}>
-          <Text style={{ color: colors.accentText, fontSize: 15 }}>‹ 戻る</Text>
+          <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('‹ 戻る')}</Text>
         </Pressable>
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }} numberOfLines={1}>
           #{name}
@@ -51,7 +52,7 @@ export default function TagTimeline() {
           renderItem={({ item }) => <StatusCard status={item} colors={colors} onFavourite={actions.favourite} onBoost={actions.boost} onBookmark={actions.bookmark} onLongPress={setPicking} />}
           onEndReached={loadMore}
           onEndReachedThreshold={0.6}
-          ListEmptyComponent={<Text style={{ color: colors.muted, textAlign: 'center', marginTop: 40 }}>まだ投稿がありません</Text>}
+          ListEmptyComponent={<Text style={{ color: colors.muted, textAlign: 'center', marginTop: 40 }}>{t('まだ投稿がありません')}</Text>}
         />
       )}
       <ReactionPicker

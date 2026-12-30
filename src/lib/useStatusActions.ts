@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 
 import { rememberReaction } from '@/components/ReactionPicker';
 import { tap } from './haptics';
+import { t } from './i18n';
 import type { Client, Status } from './mastodon';
 
 type Update = (id: string, fn: (s: Status) => Status) => void;

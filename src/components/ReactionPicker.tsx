@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Palette } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
 const DEFAULT_EMOJIS = ['👍', '🎉', '👀', '🙏', '😂', '❤️', '🔒', '😳', '🔥', '✨', '🍵', '🫠'];
 const RECENT_KEY = 'mumblo.recentReactions';
@@ -37,26 +38,26 @@ export function ReactionPicker({ visible, canReact, colors, onPick, onFavourite,
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="とじる" />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('とじる')} />
       <View style={[styles.sheet, { backgroundColor: colors.raised, paddingBottom: 16 + insets.bottom }]}>
         {canReact ? (
           <>
-            <Text style={[styles.heading, { color: colors.muted }]}>最近使ったもの</Text>
+            <Text style={[styles.heading, { color: colors.muted }]}>{t('最近使ったもの')}</Text>
             <View style={styles.grid}>
               {recent.map((e) => (
-                <Pressable key={e} onPress={() => onPick(e)} accessibilityLabel={`${e} でリアクション`} style={({ pressed }) => [styles.cell, { backgroundColor: pressed ? colors.accentSoft : colors.surface }]}>
+                <Pressable key={e} onPress={() => onPick(e)} accessibilityLabel={t('{v0} でリアクション', { v0: e })} style={({ pressed }) => [styles.cell, { backgroundColor: pressed ? colors.accentSoft : colors.surface }]}>
                   <Text style={styles.cellEmoji}>{e}</Text>
                 </Pressable>
               ))}
             </View>
           </>
         ) : (
-          <Text style={[styles.note, { color: colors.muted }]}>このサーバーは絵文字のリアクションを送れません(Boyeodon 1.0.1 以上が必要です)。</Text>
+          <Text style={[styles.note, { color: colors.muted }]}>{t('このサーバーは絵文字のリアクションを送れません(Boyeodon 1.0.1 以上が必要です)。')}</Text>
         )}
         <Pressable onPress={onFavourite} style={[styles.favButton, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.favText, { color: colors.text }]}>♡ お気に入りだけ</Text>
+          <Text style={[styles.favText, { color: colors.text }]}>{t('♡ お気に入りだけ')}</Text>
         </Pressable>
-        {canReact && <Text style={[styles.note, { color: colors.muted }]}>Boyeodon や Misskey では絵文字で、ほかのサーバーではお気に入りとして届きます。</Text>}
+        {canReact && <Text style={[styles.note, { color: colors.muted }]}>{t('Boyeodon や Misskey では絵文字で、ほかのサーバーではお気に入りとして届きます。')}</Text>}
       </View>
     </Modal>
   );

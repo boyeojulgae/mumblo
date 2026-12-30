@@ -1,23 +1,40 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { select } from '@/lib/haptics';
+import { t } from '@/lib/i18n';
 
 import { useStore } from '@/lib/store';
 
 export default function Accounts() {
-  const { accounts, current, colors, switchAccount } = useStore();
+  const { accounts, current, colors, switchAccount, removeAccount } = useStore();
   return (
     <ScrollView style={{ backgroundColor: colors.raised }} contentContainerStyle={styles.root}>
-      <Text style={[styles.title, { color: colors.text }]}>アカウント</Text>
+      <Text style={[styles.title, { color: colors.text }]}>{t('アカウント')}</Text>
       {accounts.map((a) => {
         const on = a.key === current?.key;
         return (
           <Pressable
             key={a.key}
             onPress={async () => {
+              if (on) {
+                // The account in use: open its profile
+                router.back();
+                setTimeout(() => router.push({ pathname: '/profile/[id]', params: { id: a.id } }), 350);
+                return;
+              }
               await switchAccount(a.key);
               router.back();
             }}
+            onLongPress={() => {
+              select();
+              Alert.alert(`@${a.acct}`, t('このアカウントからログアウトしますか？ Mumblo からアカウントが消えます。'), [
+                { text: t('キャンセル'), style: 'cancel' },
+                { text: t('ログアウトする'), style: 'destructive', onPress: () => removeAccount(a.key) },
+              ]);
+            }}
+            delayLongPress={400}
             accessibilityState={{ selected: on }}
             style={[styles.row, { backgroundColor: on ? colors.accentSoft : 'transparent' }]}
           >
@@ -39,9 +56,9 @@ export default function Accounts() {
         <View style={[styles.add, { borderColor: colors.accentLine }]}>
           <Text style={{ color: colors.accentText, fontSize: 22 }}>+</Text>
         </View>
-        <Text style={{ color: colors.accentText, fontWeight: '600', fontSize: 15 }}>アカウントを追加</Text>
+        <Text style={{ color: colors.accentText, fontWeight: '600', fontSize: 15 }}>{t('アカウントを追加')}</Text>
       </Pressable>
-      <Text style={[styles.note, { color: colors.muted }]}>アカウントごとにアプリの色が変わります。追加したアカウントには、ほかと重ならない色が付きます。</Text>
+      <Text style={[styles.note, { color: colors.muted }]}>{t('アカウントごとにアプリの色が変わります。追加したアカウントには、ほかと重ならない色が付きます。使っているアカウントを押すとプロフィール、長押しするとログアウトできます。')}</Text>
     </ScrollView>
   );
 }

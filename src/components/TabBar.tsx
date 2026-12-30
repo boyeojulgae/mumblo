@@ -9,6 +9,7 @@ import { emitTabReselect } from '@/lib/events';
 import { select, tap } from '@/lib/haptics';
 import { useNotify } from '@/lib/notify';
 import { useStore } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 const TABS: Record<string, { label: string; icon: string }> = {
   index: { label: 'ホーム', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
@@ -30,7 +31,7 @@ function UnreadDot({ color, border }: { color: string; border: string }) {
     loop.start();
     return () => loop.stop();
   }, [opacity]);
-  return <Animated.View accessibilityLabel="未読あり" style={[styles.dot, { backgroundColor: color, borderColor: border, opacity }]} />;
+  return <Animated.View accessibilityLabel={t('未読あり')} style={[styles.dot, { backgroundColor: color, borderColor: border, opacity }]} />;
 }
 
 // Four tabs plus the account button at the thumb's end of the bar
@@ -38,7 +39,7 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const { colors, current, accounts, settings } = useStore();
   const { unread } = useNotify();
   const accountButton = (
-    <Pressable key="account" accessibilityRole="button" accessibilityLabel={`アカウントを切り替える(今は ${current?.acct ?? ''})`} onPress={() => (tap(), router.push('/accounts'))} style={styles.tab}>
+    <Pressable key="account" accessibilityRole="button" accessibilityLabel={t('アカウントを切り替える(今は {v0})', { v0: current?.acct ?? '' })} onPress={() => (tap(), router.push('/accounts'))} style={styles.tab}>
       <View style={[styles.avatarWrap, { backgroundColor: current?.color ?? colors.accent }]}>
         {current?.avatar ? <Image source={current.avatar} style={styles.avatar} /> : null}
         {accounts.length > 1 && (
@@ -47,7 +48,7 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
           </View>
         )}
       </View>
-      <Text style={[styles.label, { color: colors.muted }]}>アカウント</Text>
+      <Text style={[styles.label, { color: colors.muted }]}>{t('アカウント')}</Text>
     </Pressable>
   );
 
@@ -55,24 +56,24 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
     .filter((r) => TABS[r.name])
     .map((route) => {
       const active = state.routes[state.index]?.key === route.key;
-      const t = TABS[route.name];
+      const tab = TABS[route.name];
       const color = active ? colors.accentText : colors.muted;
       return (
         <Pressable
           key={route.key}
           accessibilityRole="tab"
           accessibilityState={{ selected: active }}
-          accessibilityLabel={t.label}
+          accessibilityLabel={t(tab.label)}
           onPress={() => (select(), active ? emitTabReselect(route.name) : navigateToTab(route.key))}
           style={styles.tab}
         >
           <View>
             <Svg width={24} height={24} viewBox="0 0 24 24">
-              <Path d={t.icon} fill="none" stroke={color} strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
+              <Path d={tab.icon} fill="none" stroke={color} strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
             {route.name === 'notifications' && unread && !active && <UnreadDot color={colors.warn} border={colors.bg} />}
           </View>
-          <Text style={[styles.label, { color }]}>{t.label}</Text>
+          <Text style={[styles.label, { color }]}>{t(tab.label)}</Text>
         </Pressable>
       );
     });

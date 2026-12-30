@@ -1,13 +1,14 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { Alert, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Alert, Linking, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { success, tap } from '@/lib/haptics';
 import type { Account, Client, Relationship } from '@/lib/mastodon';
 import type { Palette } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
 type Props = {
   visible: boolean;
@@ -62,43 +63,51 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
       success();
       if (done) Alert.alert(done);
     } catch {
-      Alert.alert('うまくいきませんでした', 'もう一度お試しください。');
+      Alert.alert('うまくいきませんでした', t('もう一度お試しください。'));
     }
   };
   const confirm = (title: string, message: string, label: string, fn: () => Promise<unknown>) =>
     Alert.alert(title, message, [
-      { text: 'キャンセル', style: 'cancel' },
+      { text: t('キャンセル'), style: 'cancel' },
       { text: label, style: 'destructive', onPress: () => run(fn) },
     ]);
 
   // Close the sheet first, then act, so alerts and the share sheet are not hidden behind it
+  const pending = useRef<(() => void) | null>(null);
+  const runPending = () => {
+    const fn = pending.current;
+    pending.current = null;
+    fn?.();
+  };
   const pick = (fn: () => void) => () => {
     tap();
+    pending.current = fn;
     onClose();
-    setTimeout(fn, 250);
+    // Android has no onDismiss
+    if (Platform.OS !== 'ios') setTimeout(runPending, 300);
   };
 
   type Item = { label: string; sub?: string; icon?: 'share' | 'link' | 'block' | 'report'; danger?: boolean; onPress: () => void };
   const groups: Item[][] = [
     [
-      { label: '共有…', icon: 'share', onPress: () => Share.share({ url: account.url, message: account.url }) },
-      { label: 'リンクをコピーする', icon: 'link', onPress: () => Clipboard.setStringAsync(account.url).then(() => success()) },
-      { label: `${domain ?? client.domain} で表示する`, onPress: () => WebBrowser.openBrowserAsync(account.url) },
+      { label: t('共有…'), icon: 'share', onPress: () => Share.share({ url: account.url, message: account.url }) },
+      { label: t('リンクをコピーする'), icon: 'link', onPress: () => Clipboard.setStringAsync(account.url).then(() => success()) },
+      { label: t('{v0} で表示する', { v0: domain ?? client.domain }), onPress: () => Linking.openURL(account.url).catch(() => {}) },
     ],
   ];
   if (!isMe) {
-    groups.push([{ label: 'メッセージ', onPress: () => router.push({ pathname: '/compose', params: { replyAcct: account.acct, direct: '1' } }) }]);
+    groups.push([{ label: t('メッセージ'), onPress: () => router.push({ pathname: '/compose', params: { replyAcct: account.acct, direct: '1' } }) }]);
     groups.push([
       {
-        label: rel?.note ? '個人的なメモを編集する' : '個人的なメモを追加する',
-        sub: 'あなただけが見られます',
+        label: rel?.note ? t('個人的なメモを編集する') : t('個人的なメモを追加する'),
+        sub: t('あなただけが見られます'),
         onPress: () =>
           Alert.prompt(
-            '個人的なメモ',
-            `${name} さんについてのメモ。あなただけが見られます。`,
+            t('個人的なメモ'),
+            t('{v0} さんについてのメモ。あなただけが見られます。', { v0: name }),
             [
-              { text: 'キャンセル', style: 'cancel' },
-              { text: '保存', onPress: (v?: string) => run(async () => setRel(await client.setNote(account.id, v ?? ''))) },
+              { text: t('キャンセル'), style: 'cancel' },
+              { text: t('保存'), onPress: (v?: string) => run(async () => setRel(await client.setNote(account.id, v ?? ''))) },
             ],
             'plain-text',
             rel?.note ?? '',
@@ -107,34 +116,34 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
     ]);
     groups.push([
       {
-        label: rel?.muting ? 'ミュートを解除する' : 'アカウントをミュートする',
+        label: rel?.muting ? t('ミュートを解除する') : t('アカウントをミュートする'),
         onPress: () =>
           rel?.muting
             ? run(async () => setRel(await client.mute(account.id, false)))
-            : confirm(`${name} さんをミュートしますか？`, '投稿や通知が表示されなくなります。相手には知らされません。', 'ミュート', async () => setRel(await client.mute(account.id, true))),
+            : confirm(t('{v0} さんをミュートしますか？', { v0: name }), t('投稿や通知が表示されなくなります。相手には知らされません。'), t('ミュート'), async () => setRel(await client.mute(account.id, true))),
       },
     ]);
     const danger: Item[] = [
       {
-        label: rel?.blocking ? 'ブロックを解除する' : 'アカウントをブロックする',
+        label: rel?.blocking ? t('ブロックを解除する') : t('アカウントをブロックする'),
         icon: 'block',
         danger: !rel?.blocking,
         onPress: () =>
           rel?.blocking
             ? run(async () => setRel(await client.block(account.id, false)))
-            : confirm(`${name} さんをブロックしますか？`, 'お互いの投稿が見えなくなり、フォローも外れます。', 'ブロック', async () => setRel(await client.block(account.id, true))),
+            : confirm(t('{v0} さんをブロックしますか？', { v0: name }), t('お互いの投稿が見えなくなり、フォローも外れます。'), t('ブロック'), async () => setRel(await client.block(account.id, true))),
       },
       {
-        label: 'アカウントを報告する',
+        label: t('アカウントを報告する'),
         icon: 'report',
         danger: true,
         onPress: () =>
           Alert.prompt(
-            `${name} さんを報告`,
-            'サーバーの管理者に送られます。' + (domain ? `${domain} にも転送されます。` : '') + '理由を書いてください。',
+            t('{v0} さんを報告', { v0: name }),
+            t('サーバーの管理者に送られます。') + (domain ? t('{v0} にも転送されます。', { v0: domain }) : '') + t('理由を書いてください。'),
             [
-              { text: 'キャンセル', style: 'cancel' },
-              { text: '報告する', style: 'destructive', onPress: (v?: string) => run(() => client.report(account.id, v ?? ''), '報告を送りました') },
+              { text: t('キャンセル'), style: 'cancel' },
+              { text: t('報告する'), style: 'destructive', onPress: (v?: string) => run(() => client.report(account.id, v ?? ''), t('報告を送りました')) },
             ],
             'plain-text',
           ),
@@ -142,7 +151,7 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
     ];
     if (domain)
       danger.push({
-        label: rel?.domain_blocking ? `${domain} のブロックを解除する` : `${domain} をブロックする`,
+        label: rel?.domain_blocking ? t('{v0} のブロックを解除する', { v0: domain }) : t('{v0} をブロックする', { v0: domain }),
         icon: 'block',
         danger: !rel?.domain_blocking,
         onPress: () =>
@@ -151,7 +160,7 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
                 await client.blockDomain(domain, false);
                 setRel({ ...rel, domain_blocking: false });
               })
-            : confirm(`${domain} をまるごとブロックしますか？`, 'このサーバーの人の投稿や通知がすべて表示されなくなり、そこのフォロワーも外れます。', 'ブロック', async () => {
+            : confirm(t('{v0} をまるごとブロックしますか？', { v0: domain }), t('このサーバーの人の投稿や通知がすべて表示されなくなり、そこのフォロワーも外れます。'), t('ブロック'), async () => {
                 await client.blockDomain(domain, true);
                 if (rel) setRel({ ...rel, domain_blocking: true });
               }),
@@ -160,7 +169,7 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={runPending}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + 8 }]} onPress={() => {}}>
           <View style={[styles.grabber, { backgroundColor: colors.line }]} />

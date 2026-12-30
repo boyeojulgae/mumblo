@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 
 import { tap } from './haptics';
+import { t } from './i18n';
 import { compareIds, type Notification } from './mastodon';
 import { useStore } from './store';
 import { useStream, useStreamEvents } from './stream';
@@ -119,22 +120,22 @@ export function describeNotification(n: Notification) {
   const who = n.account.display_name || n.account.username;
   switch (n.type) {
     case 'favourite':
-      return n.reaction ? `${who} さんが ${n.reaction.url ? `:${n.reaction.name}:` : n.reaction.name} でリアクションしました` : `${who} さんがお気に入りにしました`;
+      return n.reaction ? t('{who} さんが {emoji} でリアクションしました', { who, emoji: n.reaction.url ? `:${n.reaction.name}:` : n.reaction.name }) : t('{who} さんがお気に入りにしました', { who });
     case 'reblog':
-      return `${who} さんがブーストしました`;
+      return t('{who} さんがブーストしました', { who });
     case 'mention':
-      return `${who} さんから返信が届きました`;
+      return t('{who} さんから返信が届きました', { who });
     case 'follow':
-      return `${who} さんにフォローされました`;
+      return t('{who} さんにフォローされました', { who });
     case 'follow_request':
-      return `${who} さんからフォローリクエストが届きました`;
+      return t('{who} さんからフォローリクエストが届きました', { who });
     case 'poll':
-      return 'アンケートが終わりました';
+      return t('アンケートが終わりました');
     case 'update':
-      return `${who} さんが投稿を編集しました`;
+      return t('{who} さんが投稿を編集しました', { who });
     case 'status':
-      return `${who} さんが投稿しました`;
+      return t('{who} さんが投稿しました', { who });
     default:
-      return `${who} さんからの通知`;
+      return t('{who} さんからの通知', { who });
   }
 }

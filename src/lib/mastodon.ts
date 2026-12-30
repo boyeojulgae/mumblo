@@ -1,6 +1,7 @@
 // A small client for the Mastodon API, plus the Boyeodon additions
 // (see https://github.com/boyeojulgae/boyeodon/blob/boyeodon/docs/boyeodon/API.md).
 
+import { t } from './i18n';
 export type Emoji = { shortcode: string; url: string; static_url: string };
 
 export type Account = {
@@ -34,6 +35,31 @@ export type MediaAttachment = {
   meta?: { small?: { width: number; height: number; aspect?: number } };
 };
 
+export type Poll = {
+  id: string;
+  expires_at: string | null;
+  expired: boolean;
+  multiple: boolean;
+  votes_count: number;
+  voters_count: number | null;
+  voted?: boolean;
+  own_votes?: number[];
+  options: { title: string; votes_count: number | null }[];
+  emojis: Emoji[];
+};
+
+export type CustomEmoji = Emoji & { visible_in_picker: boolean; category?: string | null };
+
+export type PostOptions = {
+  spoiler_text?: string;
+  visibility?: Status['visibility'];
+  in_reply_to_id?: string;
+  quoted_status_id?: string;
+  media_ids?: string[];
+  sensitive?: boolean;
+  poll?: { options: string[]; expires_in: number; multiple: boolean };
+};
+
 export type Reaction = { name: string; count: number; url?: string; static_url?: string };
 
 export type Status = {
@@ -56,6 +82,15 @@ export type Status = {
   reblog: Status | null;
   media_attachments: MediaAttachment[];
   emojis: Emoji[];
+  mentions?: { id: string; username: string; acct: string; url: string }[];
+  tags?: { name: string; url: string }[];
+  card?: { url: string; title: string; description: string; image: string | null; provider_name?: string } | null;
+  poll?: Poll | null;
+  in_reply_to_id?: string | null;
+  // Mastodon 4.5+: quote posts
+  quote?: { state: string; quoted_status?: Status | null } | null;
+  quote_approval?: { automatic: string[]; manual: string[]; current_user: 'automatic' | 'manual' | 'denied' | 'unknown' } | null;
+  quotes_count?: number;
   // Boyeodon
   reactions?: Reaction[];
   my_reaction?: { name: string; url?: string; static_url?: string } | null;
@@ -241,8 +276,45 @@ export class Client {
     return this.request<Status[]>('GET', `/api/v1/timelines/tag/${encodeURIComponent(tag)}?${q}`);
   }
 
-  post(status: string, options: { spoiler_text?: string; visibility?: Status['visibility']; in_reply_to_id?: string } = {}) {
+  post(status: string, options: PostOptions = {}) {
     return this.request<Status>('POST', '/api/v1/statuses', { status, ...options });
+  }
+
+  status(id: string) {
+    return this.request<Status>('GET', `/api/v1/statuses/${id}`);
+  }
+
+  context(id: string) {
+    return this.request<{ ancestors: Status[]; descendants: Status[] }>('GET', `/api/v1/statuses/${id}/context`);
+  }
+
+  vote(pollId: string, choices: number[]) {
+    return this.request<Poll>('POST', `/api/v1/polls/${pollId}/votes`, { choices });
+  }
+
+  customEmojis() {
+    return this.request<CustomEmoji[]>('GET', '/api/v1/custom_emojis');
+  }
+
+  // Uploads an image; the server may still be processing it when this returns
+  async uploadMedia(file: { uri: string; name: string; type: string }, description?: string) {
+    const form = new FormData();
+    form.append('file', file as unknown as Blob);
+    if (description) form.append('description', description);
+    const res = await fetch(`https://${this.domain}/api/v2/media`, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' }, body: form });
+    if (!res.ok) {
+      let message = `HTTP ${res.status}`;
+      try {
+        const json = await res.json();
+        if (json?.error) message = String(json.error);
+      } catch {}
+      throw new ApiError(res.status, message);
+    }
+    return (await res.json()) as MediaAttachment;
+  }
+
+  updateMedia(id: string, description: string) {
+    return this.request<MediaAttachment>('PUT', `/api/v1/media/${id}`, { description });
   }
 
   favourite(id: string) {
@@ -336,13 +408,13 @@ export function htmlToText(html: string) {
 
 export function relativeTime(iso: string, now = Date.now()) {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return `${seconds}秒`;
+  if (seconds < 60) return t('{v0}秒', { v0: seconds });
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}分`;
+  if (minutes < 60) return t('{v0}分', { v0: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}時間`;
+  if (hours < 24) return t('{v0}時間', { v0: hours });
   const days = Math.round(hours / 24);
-  if (days < 30) return `${days}日`;
+  if (days < 30) return t('{v0}日', { v0: days });
   const d = new Date(iso);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }

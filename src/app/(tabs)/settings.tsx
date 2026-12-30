@@ -12,6 +12,7 @@ import { playSound, SOUNDS } from '@/lib/sounds';
 import { useServerInfo } from '@/lib/server';
 import { useStore, type Settings } from '@/lib/store';
 import { ACCENTS, type Palette } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
 const REPO = 'https://github.com/boyeojulgae/mumblo';
 
@@ -84,13 +85,13 @@ export default function SettingsScreen() {
   };
 
   const reportBug = () => {
-    const body = `## 何が起きましたか？\n\n\n## 環境\n- Mumblo ${version}\n- サーバー: ${server?.version ?? '不明'}\n`;
-    WebBrowser.openBrowserAsync(`${REPO}/issues/new?` + new URLSearchParams({ title: '[不具合] ', body }));
+    const body = t('## 何が起きましたか？\n\n\n## 環境\n- Mumblo {v0}\n- サーバー: {v1}\n', { v0: version, v1: server?.version ?? t('不明') });
+    WebBrowser.openBrowserAsync(`${REPO}/issues/new?` + new URLSearchParams({ title: t('[不具合] '), body }));
   };
 
   return (
     <ScrollView style={{ backgroundColor: colors.surface }} contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 40, paddingHorizontal: 16 }}>
-      <Text style={[styles.title, { color: colors.text }]}>設定</Text>
+      <Text style={[styles.title, { color: colors.text }]}>{t('設定')}</Text>
 
       {current && (
         <Pressable onPress={() => router.push('/accounts')} style={[styles.account, { backgroundColor: colors.raised }]}>
@@ -99,101 +100,105 @@ export default function SettingsScreen() {
             <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }}>{current.displayName}</Text>
             <Text style={{ color: colors.muted, fontSize: 12 }}>@{current.acct}</Text>
           </View>
-          <Text style={{ color: colors.accentText, fontWeight: '600' }}>切り替え</Text>
+          <Text style={{ color: colors.accentText, fontWeight: '600' }}>{t('切り替え')}</Text>
         </Pressable>
       )}
 
-      <Group title="操作" colors={colors}>
-        <Segment label="投稿ボタンの位置" value={settings.composeSide} options={[['right', '右下'], ['left', '左下']]} onChange={set('composeSide')} colors={colors} />
-        <Segment label="アカウントボタンの位置" value={settings.accountSide} options={[['right', '右端'], ['left', '左端']]} onChange={set('accountSide')} colors={colors} />
-        <Segment label="最初に開くタイムライン" value={settings.defaultFeed} options={[['home', 'ホーム'], ['local', 'ローカル'], ['federated', '連合']]} onChange={set('defaultFeed')} colors={colors} />
-        <Toggle label="押したときに軽く振動する" hint="投稿ボタン、送信、リアクション、タブの切り替え" value={settings.haptics} onChange={set('haptics')} colors={colors} />
+      <Group title={t('言語')} colors={colors}>
+        <Segment label="言語 / Language" value={settings.language} options={[['auto', t('自動')], ['ja', '日本語'], ['en', 'English']]} onChange={set('language')} colors={colors} />
       </Group>
 
-      <Group title="表示" colors={colors} note="色はアカウントごとに保存します。">
-        <Segment label="テーマ" value={settings.theme} options={[['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']]} onChange={set('theme')} colors={colors} />
+      <Group title={t('操作')} colors={colors}>
+        <Segment label={t('投稿ボタンの位置')} value={settings.composeSide} options={[['right', t('右下')], ['left', t('左下')]]} onChange={set('composeSide')} colors={colors} />
+        <Segment label={t('アカウントボタンの位置')} value={settings.accountSide} options={[['right', t('右端')], ['left', t('左端')]]} onChange={set('accountSide')} colors={colors} />
+        <Segment label={t('最初に開くタイムライン')} value={settings.defaultFeed} options={[['home', t('ホーム')], ['local', t('ローカル')], ['federated', t('連合')]]} onChange={set('defaultFeed')} colors={colors} />
+        <Toggle label={t('押したときに軽く振動する')} hint={t('投稿ボタン、送信、リアクション、タブの切り替え')} value={settings.haptics} onChange={set('haptics')} colors={colors} />
+      </Group>
+
+      <Group title={t('表示')} colors={colors} note={t('色はアカウントごとに保存します。')}>
+        <Segment label={t('テーマ')} value={settings.theme} options={[['auto', t('自動')], ['light', t('ライト')], ['dark', t('ダーク')]]} onChange={set('theme')} colors={colors} />
         <View style={[styles.row, { borderBottomColor: colors.line }]}>
-          <Text style={[styles.rowLabel, { color: colors.text }]}>このアカウントの色</Text>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>{t('このアカウントの色')}</Text>
           <View style={styles.swatches}>
             {ACCENTS.map((c) => (
-              <Pressable key={c} accessibilityLabel={`色 ${c}`} accessibilityState={{ selected: current?.color === c }} onPress={() => current && (select(), setAccountColor(current.key, c))} style={[styles.swatch, { backgroundColor: c }, current?.color === c && { borderWidth: 3, borderColor: colors.text }]} />
+              <Pressable key={c} accessibilityLabel={t('色 {v0}', { v0: c })} accessibilityState={{ selected: current?.color === c }} onPress={() => current && (select(), setAccountColor(current.key, c))} style={[styles.swatch, { backgroundColor: c }, current?.color === c && { borderWidth: 3, borderColor: colors.text }]} />
             ))}
           </View>
         </View>
-        <Segment label="文字の大きさ" value={settings.textSize} options={[['small', '小'], ['normal', '標準'], ['large', '大']]} onChange={set('textSize')} colors={colors} />
-        <Segment label="センシティブな画像" value={settings.sensitiveMedia} options={[['blur', 'ぼかす'], ['show', '表示する']]} onChange={set('sensitiveMedia')} colors={colors} />
+        <Segment label={t('文字の大きさ')} value={settings.textSize} options={[['small', t('小')], ['normal', t('標準')], ['large', t('大')]]} onChange={set('textSize')} colors={colors} />
+        <Segment label={t('センシティブな画像')} value={settings.sensitiveMedia} options={[['blur', t('ぼかす')], ['show', t('表示する')]]} onChange={set('sensitiveMedia')} colors={colors} />
       </Group>
 
-      <Group title="タイムライン" colors={colors}>
-        <Toggle label="自動で更新" hint="新しい投稿が流れてきます。読んでいる途中は「新しい投稿」で知らせます" value={settings.autoRefresh} onChange={set('autoRefresh')} colors={colors} />
-        <Toggle label="ブーストを表示" value={settings.showBoosts} onChange={set('showBoosts')} colors={colors} />
-        <Toggle label="Misskey のリアクションを表示" hint="絵文字ごとの数を投稿の下に出します" value={settings.showReactions} onChange={set('showReactions')} colors={colors} />
+      <Group title={t('タイムライン')} colors={colors}>
+        <Toggle label={t('自動で更新')} hint={t('新しい投稿が流れてきます。読んでいる途中は「新しい投稿」で知らせます')} value={settings.autoRefresh} onChange={set('autoRefresh')} colors={colors} />
+        <Toggle label={t('ブーストを表示')} value={settings.showBoosts} onChange={set('showBoosts')} colors={colors} />
+        <Toggle label={t('Misskey のリアクションを表示')} hint={t('絵文字ごとの数を投稿の下に出します')} value={settings.showReactions} onChange={set('showReactions')} colors={colors} />
       </Group>
 
-      <Group title="投稿" colors={colors}>
-        <Segment label="最初の公開範囲" value={settings.defaultVisibility} options={[['public', '公開'], ['unlisted', '未収載'], ['private', 'フォロワー']]} onChange={set('defaultVisibility')} colors={colors} />
+      <Group title={t('投稿#settings')} colors={colors}>
+        <Segment label={t('最初の公開範囲')} value={settings.defaultVisibility} options={[['public', t('公開')], ['unlisted', t('未収載')], ['private', t('フォロワー')]]} onChange={set('defaultVisibility')} colors={colors} />
       </Group>
 
-      <Group title="通知" colors={colors} note="今はプッシュ通知を使えないので、Mumblo を開いているあいだだけ知らせます。">
-        <Toggle label="画面の上に知らせる" hint="通知タブ以外を見ているときに届いたら" value={settings.inAppBanner} onChange={set('inAppBanner')} colors={colors} />
+      <Group title={t('通知')} colors={colors} note={t('今はプッシュ通知を使えないので、Mumblo を開いているあいだだけ知らせます。')}>
+        <Toggle label={t('画面の上に知らせる')} hint={t('通知タブ以外を見ているときに届いたら')} value={settings.inAppBanner} onChange={set('inAppBanner')} colors={colors} />
         <View style={[styles.row, { borderBottomColor: colors.line, flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
           <View>
-            <Text style={[styles.rowLabel, { color: colors.text }]}>知らせるときの音</Text>
-            <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>iPhone が消音のときは鳴りません。押すと試しに鳴ります</Text>
+            <Text style={[styles.rowLabel, { color: colors.text }]}>{t('知らせるときの音')}</Text>
+            <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{t('iPhone が消音のときは鳴りません。押すと試しに鳴ります')}</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {SOUNDS.map((s) => {
               const on = settings.notifySound === s.key;
               return (
                 <Pressable key={s.key} accessibilityState={{ selected: on }} onPress={() => (select(), set('notifySound')(s.key), playSound(s.key))} style={[styles.soundChip, { borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : 'transparent' }]}>
-                  <Text style={{ color: on ? colors.accentText : colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{s.label}</Text>
+                  <Text style={{ color: on ? colors.accentText : colors.text, fontWeight: on ? '700' : '500', fontSize: 13 }}>{t(s.label)}</Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
-        <Toggle label="未読があるとき通知タブに ● を出す" value={settings.unreadDot} onChange={set('unreadDot')} colors={colors} />
+        <Toggle label={t('未読があるとき通知タブに ● を出す')} value={settings.unreadDot} onChange={set('unreadDot')} colors={colors} />
       </Group>
 
-      <Group title="セキュリティ" colors={colors} note="オンにすると、Mumblo を開くたびとほかのアプリから戻るたびに確認します。">
+      <Group title={t('セキュリティ')} colors={colors} note={t('オンにすると、Mumblo を開くたびとほかのアプリから戻るたびに確認します。')}>
         <Toggle
-          label={`${bioLabel} でロックする`}
+          label={t('{v0} でロックする', { v0: bioLabel })}
           value={settings.faceIdLock}
           onChange={async (v) => {
             // Make sure it works before turning it on or off
-            if (await authenticate(v ? `${bioLabel} でのロックをオンにする` : `${bioLabel} でのロックをオフにする`)) set('faceIdLock')(v);
+            if (await authenticate(v ? t('{v0} でのロックをオンにする', { v0: bioLabel }) : t('{v0} でのロックをオフにする', { v0: bioLabel }))) set('faceIdLock')(v);
           }}
           colors={colors}
         />
       </Group>
 
       {server?.boyeodon && (
-        <Group title="サーバーの状態" colors={colors} note={server.isAdmin ? undefined : 'Boyeodon の管理者アカウントでだけ見られます。'}>
-          <Link label="サーバーの状態を見る" onPress={() => router.push('/server')} colors={colors} value={server.isAdmin ? '›' : '管理者のみ'} />
+        <Group title={t('サーバーの状態')} colors={colors} note={server.isAdmin ? undefined : t('Boyeodon の管理者アカウントでだけ見られます。')}>
+          <Link label={t('サーバーの状態を見る')} onPress={() => router.push('/server')} colors={colors} value={server.isAdmin ? '›' : t('管理者のみ')} />
         </Group>
       )}
 
-      <Group title="アカウント" colors={colors}>
-        <Link label="アカウントの切り替え・追加" onPress={() => router.push('/accounts')} colors={colors} />
+      <Group title={t('アカウント')} colors={colors}>
+        <Link label={t('アカウントの切り替え・追加')} onPress={() => router.push('/accounts')} colors={colors} />
         <Link
-          label="このアカウントからログアウト"
+          label={t('このアカウントからログアウト')}
           danger
           colors={colors}
           value=""
           onPress={() =>
             current &&
             Alert.alert('ログアウトしますか？', `@${current.acct}`, [
-              { text: 'やめる', style: 'cancel' },
-              { text: 'ログアウト', style: 'destructive', onPress: () => removeAccount(current.key) },
+              { text: t('やめる'), style: 'cancel' },
+              { text: t('ログアウト'), style: 'destructive', onPress: () => removeAccount(current.key) },
             ])
           }
         />
       </Group>
 
-      <Group title="このアプリについて" colors={colors}>
-        <Link label="不具合を報告" onPress={reportBug} colors={colors} />
-        <Link label="ソースコード" onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" />
-        <Link label="ライセンス" onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" />
+      <Group title={t('このアプリについて')} colors={colors}>
+        <Link label={t('不具合を報告')} onPress={reportBug} colors={colors} />
+        <Link label={t('ソースコード')} onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" />
+        <Link label={t('ライセンス')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" />
       </Group>
 
       <Pressable onPress={tapVersion} hitSlop={10}>

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import type { ServerStats } from '@/lib/mastodon';
+import { t } from '@/lib/i18n';
 import { WARN_PERCENT } from '@/lib/server';
 import type { Palette } from '@/lib/theme';
 
@@ -36,7 +37,7 @@ export function ServerRings({ stats, colors }: { stats: ServerStats | null; colo
     <Pressable
       onPress={() => router.push('/server')}
       accessibilityRole="button"
-      accessibilityLabel={`サーバーの状態 CPU ${Math.round(cpu)}%、メモリ ${Math.round(mem)}%、ディスク ${Math.round(disk)}%`}
+      accessibilityLabel={t('サーバーの状態 CPU {v0}%、メモリ {v1}%、ディスク {v2}%', { v0: Math.round(cpu), v1: Math.round(mem), v2: Math.round(disk) })}
       style={styles.row}
       hitSlop={8}
     >

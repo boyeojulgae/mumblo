@@ -1,4 +1,3 @@
-import { openProfile } from '@/components/StatusCard';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Pressable, Text, View } from 'react-native';
@@ -8,7 +7,9 @@ import { ServerRings } from '@/components/ServerRings';
 import { onTabReselect } from '@/lib/events';
 import { htmlToText, relativeTime, type Account, type GroupedNotifications, type NotificationGroup, type Status } from '@/lib/mastodon';
 import { useServerInfo, useServerStats } from '@/lib/server';
+import { openProfile, openStatus } from '@/lib/nav';
 import { useStore } from '@/lib/store';
+import { lang, t } from '@/lib/i18n';
 
 const VERB: Record<string, string> = {
   favourite: 'お気に入りにしました',
@@ -56,9 +57,10 @@ export default function Notifications() {
     const others = item.notifications_count - 1;
     const status = item.status_id ? statuses.get(item.status_id) : undefined;
     const emojis = [...new Map((item.reactions ?? []).map((r) => [r.name, r])).values()];
-    const verb = item.type === 'favourite' && emojis.length ? 'リアクションしました' : VERB[item.type] ?? item.type;
+    const verb = item.type === 'favourite' && emojis.length ? t('リアクションしました') : VERB[item.type] ? t(VERB[item.type]) : item.type;
+    const open = status ? () => openStatus(status) : first ? () => openProfile(first.id) : undefined;
     return (
-      <View style={[styles.item, { borderBottomColor: colors.line, backgroundColor: item.type === 'favourite' && emojis.length ? colors.accentSoft + '55' : 'transparent' }]}>
+      <Pressable onPress={open} style={({ pressed }) => [styles.item, { borderBottomColor: colors.line, backgroundColor: pressed ? colors.surface : item.type === 'favourite' && emojis.length ? colors.accentSoft + '55' : 'transparent' }]}>
         <View style={[styles.icon, { backgroundColor: colors.surface }]}>
           <Text style={{ fontSize: 18, color: colors.accentText }}>{emojis[0] && !emojis[0].url ? emojis[0].name : ICON[item.type] ?? '•'}</Text>
         </View>
@@ -73,9 +75,10 @@ export default function Notifications() {
           </View>
           <Text style={[styles.line, { color: colors.text }]}>
             <Text style={{ fontWeight: '700' }}>{first?.display_name || first?.username}</Text>
-            {others > 0 ? ` さんほか${others}人が` : ' さんが'}
-            {emojis.length > 0 ? ` ${emojis.filter((e) => !e.url).map((e) => e.name).join('')} で` : ''}
-            {verb}
+            {others > 0 ? t(' さんほか{v0}人が', { v0: others }) : t(' さんが')}
+            {lang() === 'en' ? verb : ''}
+            {emojis.length > 0 ? t(' {v0} で', { v0: emojis.filter((e) => !e.url).map((e) => e.name).join('') }) : ''}
+            {lang() === 'en' ? '' : verb}
           </Text>
           {status && (
             <Text style={[styles.quote, { color: colors.muted, backgroundColor: colors.surface }]} numberOfLines={3}>
@@ -83,14 +86,14 @@ export default function Notifications() {
             </Text>
           )}
         </View>
-      </View>
+      </Pressable>
     );
   };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
-        <Text style={[styles.title, { color: colors.text }]}>通知</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('通知')}</Text>
         <ServerRings stats={stats} colors={colors} />
       </View>
       {!data ? (
@@ -102,7 +105,7 @@ export default function Notifications() {
           keyExtractor={(g) => g.group_key}
           renderItem={renderItem}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load())} tintColor={colors.accent} />}
-          ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>通知はまだありません</Text>}
+          ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>{t('通知はまだありません')}</Text>}
         />
       )}
     </View>

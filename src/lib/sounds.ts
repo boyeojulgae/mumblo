@@ -2,15 +2,16 @@
 // silent when the iPhone's ringer switch is off, and mixed with music instead of stopping it.
 
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { t } from './i18n';
 
 export type SoundName = 'off' | 'pop' | 'chime' | 'bubble' | 'marimba' | 'sparkle';
 
 export const SOUNDS: { key: SoundName; label: string }[] = [
-  { key: 'pop', label: 'ぽこっ' },
-  { key: 'chime', label: 'ちりん' },
-  { key: 'bubble', label: 'ぷくっ' },
-  { key: 'marimba', label: 'ころん' },
-  { key: 'sparkle', label: 'きらり' },
+  { key: 'pop', label: '音1' },
+  { key: 'chime', label: '音2' },
+  { key: 'bubble', label: '音3' },
+  { key: 'marimba', label: '音4' },
+  { key: 'sparkle', label: '音5' },
   { key: 'off', label: '鳴らさない' },
 ];
 

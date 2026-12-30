@@ -1,20 +1,32 @@
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { failure, success } from '@/lib/haptics';
-import type { Status } from '@/lib/mastodon';
+import { QuotedStatus } from '@/components/QuotedStatus';
+import { failure, select, success, tap } from '@/lib/haptics';
+import { t } from '@/lib/i18n';
+import { ApiError, type Client, type CustomEmoji, type MediaAttachment, type Status } from '@/lib/mastodon';
+import { statusCache } from '@/lib/nav';
 import { useStore } from '@/lib/store';
 
 const LIMIT = 500;
-const VISIBILITY: [Status['visibility'], string][] = [
-  ['public', '公開'],
-  ['unlisted', '未収載'],
-  ['private', 'フォロワー'],
-  ['direct', '指定した人'],
+const MAX_MEDIA = 4;
+const VISIBILITY: Status['visibility'][] = ['public', 'unlisted', 'private', 'direct'];
+const VISIBILITY_LABEL: Record<Status['visibility'], string> = { public: '公開', unlisted: '未収載', private: 'フォロワー', direct: '指定した人' };
+const DURATIONS: [number, string][] = [
+  [300, '5分'],
+  [1800, '30分'],
+  [3600, '1時間'],
+  [21600, '6時間'],
+  [86400, '1日'],
+  [259200, '3日'],
+  [604800, '7日'],
 ];
+const PANEL = 300;
 
 // How much of the bottom of the screen the keyboard covers, following it as it
 // opens, closes and changes height (predictive text bar, emoji keyboard, …).
@@ -35,46 +47,210 @@ function useKeyboardHeight() {
   return height;
 }
 
+// Custom emoji, fetched once per server
+const emojiCache = new Map<string, Promise<CustomEmoji[]>>();
+function useCustomEmojis(client: Client | null) {
+  const [list, setList] = useState<CustomEmoji[] | null>(null);
+  useEffect(() => {
+    if (!client) return;
+    let p = emojiCache.get(client.domain);
+    if (!p) {
+      p = client.customEmojis().then((l) => l.filter((e) => e.visible_in_picker));
+      p.catch(() => emojiCache.delete(client.domain));
+      emojiCache.set(client.domain, p);
+    }
+    p.then(setList).catch(() => setList([]));
+  }, [client]);
+  return list;
+}
+
+type Attachment = { key: string; uri: string; media?: MediaAttachment; description: string; uploading: boolean; failed?: boolean };
+
+function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll'; color: string }) {
+  const p = { stroke: color, strokeWidth: 1.8, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      {kind === 'image' && (
+        <>
+          <Rect x={3} y={4} width={18} height={16} rx={3} {...p} />
+          <Circle cx={9} cy={10} r={1.8} {...p} />
+          <Path d="M4 18l5-5 4 4 3-3 4 4" {...p} />
+        </>
+      )}
+      {kind === 'emoji' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...p} />
+          <Path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" {...p} />
+          <Circle cx={9} cy={10} r={0.6} {...p} fill={color} />
+          <Circle cx={15} cy={10} r={0.6} {...p} fill={color} />
+        </>
+      )}
+      {kind === 'poll' && <Path d="M5 20V10M12 20V4M19 20v-7" {...p} strokeWidth={2.4} />}
+    </Svg>
+  );
+}
+
 export default function Compose() {
   const insets = useSafeAreaInsets();
   const { client, colors, current, settings } = useStore();
-  const { replyTo, replyAcct, direct } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; direct?: string }>();
-  const [text, setText] = useState(replyAcct ? `@${replyAcct} ` : '');
+  const { replyTo, replyAcct, direct, quoteId, mention } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; direct?: string; quoteId?: string; mention?: string }>();
+  const to = replyAcct ?? mention;
+  const [text, setText] = useState(to ? `@${to} ` : '');
   const [cw, setCw] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<Status['visibility']>(direct ? 'direct' : settings.defaultVisibility);
   const [busy, setBusy] = useState(false);
+  const [media, setMedia] = useState<Attachment[]>([]);
+  const [poll, setPoll] = useState<{ options: string[]; expiresIn: number; multiple: boolean } | null>(process.env.EXPO_PUBLIC_UI_TEST === 'compose-poll' ? { options: ['', ''], expiresIn: 86400, multiple: false } : null);
+  const [panel, setPanel] = useState(false);
+  const [emojiQuery, setEmojiQuery] = useState('');
+  const [quoted, setQuoted] = useState<Status | null>((quoteId && statusCache.get(quoteId)) || null);
+  const selection = useRef({ start: text.length, end: text.length });
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const keyboard = useKeyboardHeight();
-  const left = LIMIT - text.length - (cw?.length ?? 0);
-  const canSend = !busy && !!text.trim() && left >= 0;
+  const emojis = useCustomEmojis(panel ? client : null);
 
-  const send = async () => {
-    if (!client || !canSend) return;
+  useEffect(() => {
+    if (quoteId && client) client.status(quoteId).then(setQuoted).catch(() => {});
+  }, [quoteId, client]);
+
+  // The emoji panel takes the keyboard's place; the keyboard coming back closes it
+  useEffect(() => {
+    if (keyboard > 0) setPanel(false);
+  }, [keyboard]);
+
+  const left = LIMIT - text.length - (cw?.length ?? 0);
+  const pollOk = !poll || poll.options.filter((o) => o.trim()).length >= 2;
+  const uploading = media.some((m) => m.uploading);
+  const canSend = !busy && !uploading && (!!text.trim() || media.length > 0) && left >= 0 && pollOk && !media.some((m) => m.failed);
+
+  const upload = async (a: Attachment, asset: ImagePicker.ImagePickerAsset) => {
+    if (!client) return;
+    try {
+      const m = await client.uploadMedia({ uri: asset.uri, name: asset.fileName ?? 'image.jpg', type: asset.mimeType ?? 'image/jpeg' });
+      setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, media: m, uploading: false } : x)));
+    } catch (e) {
+      setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, uploading: false, failed: true } : x)));
+      Alert.alert(t('画像をアップロードできませんでした'), e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const pickImages = async () => {
+    tap();
+    if (poll) return Alert.alert(t('アンケートと画像は一緒に付けられません'));
+    const room = MAX_MEDIA - media.length;
+    if (room <= 0) return Alert.alert(t('画像は4枚までです'));
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, quality: 0.9, exif: false });
+    if (res.canceled) return;
+    const added = res.assets.slice(0, room).map((asset, i) => ({ asset, a: { key: `${Date.now()}-${i}`, uri: asset.uri, description: '', uploading: true } as Attachment }));
+    setMedia((list) => [...list, ...added.map((x) => x.a)]);
+    added.forEach(({ asset, a }) => upload(a, asset));
+  };
+
+  const editAlt = (a: Attachment) =>
+    Alert.prompt(
+      t('画像の説明(ALT)'),
+      t('目の見えない人や画像が読み込めない人のために、何が写っているかを書きます。'),
+      [
+        { text: t('キャンセル'), style: 'cancel' },
+        { text: t('保存'), onPress: (v?: string) => setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, description: (v ?? '').trim() } : x))) },
+      ],
+      'plain-text',
+      a.description,
+    );
+
+  const togglePoll = () => {
+    tap();
+    if (media.length) return Alert.alert(t('アンケートと画像は一緒に付けられません'));
+    setPoll((p) => (p ? null : { options: ['', ''], expiresIn: 86400, multiple: false }));
+  };
+
+  const openEmoji = () => {
+    tap();
+    if (panel) {
+      setPanel(false);
+      input.current?.focus();
+    } else {
+      Keyboard.dismiss();
+      setPanel(true);
+    }
+  };
+
+  const insertEmoji = (code: string) => {
+    select();
+    const { start, end } = selection.current;
+    const before = text.slice(0, start);
+    const pad = before && !/\s$/.test(before) ? ' ' : '';
+    const piece = `${pad}:${code}: `;
+    setText(before + piece + text.slice(end));
+    const pos = start + piece.length;
+    selection.current = { start: pos, end: pos };
+  };
+
+  const shownEmojis = useMemo(() => {
+    const q = emojiQuery.trim().toLowerCase();
+    return (emojis ?? []).filter((e) => !q || e.shortcode.toLowerCase().includes(q));
+  }, [emojis, emojiQuery]);
+
+  const doSend = async () => {
+    if (!client) return;
     setBusy(true);
     try {
-      await client.post(text, { visibility, spoiler_text: cw ?? undefined, in_reply_to_id: replyTo });
+      // Save ALT text set after the upload started
+      await Promise.all(media.filter((m) => m.media && m.description !== (m.media.description ?? '')).map((m) => client.updateMedia(m.media!.id, m.description)));
+      const options = {
+        visibility,
+        spoiler_text: cw ?? undefined,
+        sensitive: cw !== null && media.length > 0 ? true : undefined,
+        in_reply_to_id: replyTo,
+        quoted_status_id: quoteId,
+        media_ids: media.length ? media.map((m) => m.media!.id) : undefined,
+        poll: poll ? { options: poll.options.map((o) => o.trim()).filter(Boolean), expires_in: poll.expiresIn, multiple: poll.multiple } : undefined,
+      };
+      // The server may still be processing an image; wait a little and try again
+      for (let tries = 0; ; tries++) {
+        try {
+          await client.post(text, options);
+          break;
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 422 && media.length && tries < 5) await new Promise((r) => setTimeout(r, 2000));
+          else throw e;
+        }
+      }
       success();
       router.back();
     } catch (e) {
       failure();
-      Alert.alert('投稿できませんでした', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('投稿できませんでした'), e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const cycleVisibility = () => setVisibility((v) => VISIBILITY[(VISIBILITY.findIndex(([k]) => k === v) + 1) % VISIBILITY.length][0]);
+  const send = () => {
+    if (!canSend) return;
+    if (settings.confirmMissingAlt && media.some((m) => !m.description)) {
+      return Alert.alert(t('説明(ALT)のない画像があります'), t('このまま投稿しますか？'), [
+        { text: t('説明を書く'), style: 'cancel', onPress: () => editAlt(media.find((m) => !m.description)!) },
+        { text: t('このまま投稿'), onPress: doSend },
+      ]);
+    }
+    doSend();
+  };
+
+  const cycleVisibility = () => setVisibility((v) => VISIBILITY[(VISIBILITY.indexOf(v) + 1) % VISIBILITY.length]);
+  const bottomSpace = panel ? 0 : keyboard;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: keyboard }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: bottomSpace }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 80 }}>
-          <Text style={{ color: colors.accentText, fontSize: 15 }}>キャンセル</Text>
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 90 }}>
+          <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('キャンセル')}</Text>
         </Pressable>
-        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{replyTo ? '返信' : '新しい投稿'}</Text>
-        <View style={{ width: 80 }} />
+        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{t(replyTo ? t('返信') : quoteId ? t('引用') : t('新しい投稿'))}</Text>
+        <View style={{ width: 90 }} />
       </View>
 
-      <View style={styles.body}>
+      <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingBottom: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {current && (
           <View style={[styles.who, { backgroundColor: colors.surface }]}>
             <Image source={current.avatar} style={styles.avatar} />
@@ -82,42 +258,137 @@ export default function Compose() {
           </View>
         )}
         {cw !== null && (
-          <TextInput
-            value={cw}
-            onChangeText={setCw}
-            placeholder="注意書き(CW)"
-            placeholderTextColor={colors.muted}
-            textContentType="none"
-            autoComplete="off"
-            style={[styles.cw, { color: colors.text, borderColor: colors.line }]}
-          />
+          <TextInput value={cw} onChangeText={setCw} placeholder={t('注意書き(CW)')} placeholderTextColor={colors.muted} textContentType="none" autoComplete="off" style={[styles.cw, { color: colors.text, borderColor: colors.line }]} />
         )}
         <TextInput
+          ref={input}
           value={text}
           onChangeText={setText}
+          onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
+          onFocus={() => setPanel(false)}
           autoFocus
           multiline
-          placeholder="いまどうしてる？"
+          scrollEnabled={false}
+          placeholder={t('いまどうしてる？')}
           placeholderTextColor={colors.muted}
           textContentType="none"
           autoComplete="off"
-          accessibilityLabel="本文"
+          accessibilityLabel={t('本文')}
           style={[styles.input, { color: colors.text }]}
         />
-      </View>
 
-      <View testID="compose-toolbar" style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: keyboard > 0 ? 8 : 8 + insets.bottom }]}>
+        {media.length > 0 && (
+          <View style={styles.mediaRow}>
+            {media.map((m) => (
+              <View key={m.key} style={[styles.thumb, { backgroundColor: colors.surface }]}>
+                <Image source={m.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
+                {m.uploading && (
+                  <View style={[StyleSheet.absoluteFill, styles.thumbCover]}>
+                    <ActivityIndicator color="#fff" />
+                  </View>
+                )}
+                {m.failed && (
+                  <View style={[StyleSheet.absoluteFill, styles.thumbCover]}>
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>{t('失敗')}</Text>
+                  </View>
+                )}
+                <Pressable onPress={() => setMedia((l) => l.filter((x) => x.key !== m.key))} hitSlop={6} style={styles.thumbRemove} accessibilityLabel={t('画像を外す')}>
+                  <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>✕</Text>
+                </Pressable>
+                <Pressable onPress={() => editAlt(m)} style={[styles.altBadge, { backgroundColor: m.description ? colors.accent : 'rgba(0,0,0,0.65)' }]} accessibilityLabel={t('画像の説明(ALT)')}>
+                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{m.description ? 'ALT ✓' : '+ALT'}</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {poll && (
+          <View style={[styles.poll, { borderColor: colors.line }]}>
+            {poll.options.map((o, i) => (
+              <View key={i} style={styles.pollRow}>
+                <TextInput
+                  value={o}
+                  onChangeText={(v) => setPoll((p) => p && { ...p, options: p.options.map((x, j) => (j === i ? v : x)) })}
+                  placeholder={t('選択肢 {n}', { n: i + 1 })}
+                  placeholderTextColor={colors.muted}
+                  maxLength={50}
+                  style={[styles.pollInput, { color: colors.text, borderColor: colors.line }]}
+                />
+                {poll.options.length > 2 && (
+                  <Pressable onPress={() => setPoll((p) => p && { ...p, options: p.options.filter((_, j) => j !== i) })} hitSlop={8}>
+                    <Text style={{ color: colors.muted, fontSize: 16 }}>✕</Text>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+            {poll.options.length < 4 && (
+              <Pressable onPress={() => setPoll((p) => p && { ...p, options: [...p.options, ''] })} style={styles.pollAdd}>
+                <Text style={{ color: colors.accentText, fontWeight: '600' }}>{t('+ 選択肢を追加')}</Text>
+              </Pressable>
+            )}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {DURATIONS.map(([sec, label]) => {
+                const on = poll.expiresIn === sec;
+                return (
+                  <Pressable key={sec} onPress={() => (select(), setPoll((p) => p && { ...p, expiresIn: sec }))} style={[styles.smallChip, { borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : 'transparent' }]}>
+                    <Text style={{ color: on ? colors.accentText : colors.text, fontSize: 12, fontWeight: on ? '700' : '500' }}>{t(label)}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Pressable onPress={() => (select(), setPoll((p) => p && { ...p, multiple: !p.multiple }))} style={styles.pollMultiple}>
+              <View style={[styles.check, { borderColor: poll.multiple ? colors.accent : colors.line, backgroundColor: poll.multiple ? colors.accent : 'transparent' }]}>
+                {poll.multiple && <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>✓</Text>}
+              </View>
+              <Text style={{ color: colors.text, fontSize: 13 }}>{t('複数選べるようにする')}</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {quoteId && (quoted ? <QuotedStatus status={quoted} colors={colors} /> : <ActivityIndicator color={colors.accent} />)}
+      </ScrollView>
+
+      <View testID="compose-toolbar" style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: bottomSpace > 0 || panel ? 8 : 8 + insets.bottom }]}>
+        <Pressable onPress={pickImages} hitSlop={6} style={styles.tool} accessibilityLabel={t('画像を添付')}>
+          <ToolIcon kind="image" color={media.length ? colors.accentText : colors.text} />
+        </Pressable>
+        <Pressable onPress={openEmoji} hitSlop={6} style={[styles.tool, panel && { backgroundColor: colors.accentSoft }]} accessibilityLabel={t('絵文字')}>
+          <ToolIcon kind="emoji" color={panel ? colors.accentText : colors.text} />
+        </Pressable>
+        <Pressable onPress={togglePoll} hitSlop={6} style={[styles.tool, poll && { backgroundColor: colors.accentSoft }]} accessibilityLabel={t('アンケート')}>
+          <ToolIcon kind="poll" color={poll ? colors.accentText : colors.text} />
+        </Pressable>
         <Pressable onPress={cycleVisibility} style={[styles.chip, { borderColor: colors.line }]}>
-          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{VISIBILITY.find(([k]) => k === visibility)?.[1]}</Text>
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{t(VISIBILITY_LABEL[visibility])}</Text>
         </Pressable>
         <Pressable onPress={() => setCw((c) => (c === null ? '' : null))} style={[styles.chip, { borderColor: cw !== null ? colors.accentLine : colors.line, backgroundColor: cw !== null ? colors.accentSoft : 'transparent' }]}>
           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>CW</Text>
         </Pressable>
         <Text style={[styles.count, { color: left < 0 ? colors.warn : colors.muted }]}>{left}</Text>
         <Pressable onPress={send} disabled={!canSend} style={[styles.send, { backgroundColor: colors.accent, opacity: canSend ? 1 : 0.5 }]}>
-          {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>投稿</Text>}
+          {busy || uploading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>{t('投稿#send')}</Text>}
         </Pressable>
       </View>
+
+      {panel && (
+        <View style={[styles.panel, { height: PANEL + insets.bottom, paddingBottom: insets.bottom, backgroundColor: colors.surface }]}>
+          <TextInput value={emojiQuery} onChangeText={setEmojiQuery} placeholder={t('絵文字を探す')} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={[styles.emojiSearch, { color: colors.text, backgroundColor: colors.bg }]} />
+          {!emojis ? (
+            <ActivityIndicator style={{ marginTop: 30 }} color={colors.accent} />
+          ) : shownEmojis.length === 0 ? (
+            <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 30 }}>{t(emojis.length ? t('見つかりませんでした') : t('このサーバーにはカスタム絵文字がありません'))}</Text>
+          ) : (
+            <ScrollView contentContainerStyle={styles.emojiGrid} keyboardShouldPersistTaps="handled">
+              {shownEmojis.map((e) => (
+                <Pressable key={e.shortcode} onPress={() => insertEmoji(e.shortcode)} style={({ pressed }) => [styles.emojiCell, pressed && { backgroundColor: colors.chip }]} accessibilityLabel={`:${e.shortcode}:`}>
+                  <Image source={e.static_url || e.url} style={{ width: 32, height: 32 }} contentFit="contain" />
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -125,13 +396,30 @@ export default function Compose() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, height: 52 },
-  body: { flex: 1, paddingHorizontal: 18, gap: 12 },
+  body: { flex: 1, paddingHorizontal: 18 },
   who: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12, padding: 4, borderRadius: 20 },
   avatar: { width: 32, height: 32, borderRadius: 10 },
   cw: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, height: 42, fontSize: 15 },
-  input: { flex: 1, fontSize: 17, lineHeight: 26, textAlignVertical: 'top' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  chip: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, justifyContent: 'center' },
+  input: { minHeight: 120, fontSize: 17, lineHeight: 26, textAlignVertical: 'top' },
+  mediaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  thumb: { width: 96, height: 96, borderRadius: 14, overflow: 'hidden' },
+  thumbCover: { backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  thumbRemove: { position: 'absolute', top: 5, right: 5, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' },
+  altBadge: { position: 'absolute', left: 5, bottom: 5, paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center' },
+  poll: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
+  pollRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pollInput: { flex: 1, height: 40, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15 },
+  pollAdd: { height: 32, justifyContent: 'center' },
+  pollMultiple: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32 },
+  check: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  smallChip: { height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, justifyContent: 'center' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  tool: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  chip: { height: 32, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, justifyContent: 'center', marginLeft: 2 },
   count: { marginLeft: 'auto', fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  send: { height: 40, paddingHorizontal: 20, borderRadius: 20, justifyContent: 'center' },
+  send: { height: 40, paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center', marginLeft: 6 },
+  panel: { paddingTop: 10 },
+  emojiSearch: { marginHorizontal: 12, height: 38, borderRadius: 12, paddingHorizontal: 12, fontSize: 15 },
+  emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingTop: 8 },
+  emojiCell: { width: '12.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
 });

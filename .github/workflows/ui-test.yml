@@ -57,7 +57,7 @@ jobs:
       - name: Keep the screenshots on the ui-shots branch
         run: |
           cd shots
-          git init -q -b ui-shots
+          git init -q -b "ui-shots-${{ inputs.screen }}"
           git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Screenshots for ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "ui-shots-${{ inputs.screen }}"

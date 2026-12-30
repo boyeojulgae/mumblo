@@ -11,9 +11,11 @@ import { onTabReselect } from '@/lib/events';
 import { compareIds, type Feed, type Status } from '@/lib/mastodon';
 import { select } from '@/lib/haptics';
 import { useServerInfo, useServerStats } from '@/lib/server';
+import { openStatus } from '@/lib/nav';
 import { useStore } from '@/lib/store';
 import { useStream, useStreamEvents, type StreamName } from '@/lib/stream';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
+import { t } from '@/lib/i18n';
 
 const FEEDS: { key: Feed; label: string }[] = [
   { key: 'home', label: 'ホーム' },
@@ -40,8 +42,13 @@ export default function Home() {
 
   // UI test builds (CI only): open the screen under test straight away
   useEffect(() => {
-    if (process.env.EXPO_PUBLIC_UI_TEST === 'settings') setTimeout(() => router.navigate('/settings'), 500);
-    if (process.env.EXPO_PUBLIC_UI_TEST === 'compose') setTimeout(() => router.push('/compose'), 500);
+    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('status'))
+      client?.accountStatuses('13179', { exclude_replies: true }).then((l) => {
+        const s = l.find((x) => !x.reblog && x.content.includes('<a ')) ?? l[0];
+        if (s) setTimeout(() => openStatus(s), 300);
+      });
+    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('settings')) setTimeout(() => router.navigate('/settings'), 500);
+    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('compose')) setTimeout(() => router.push('/compose'), 500);
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('profile')) setTimeout(() => router.push({ pathname: '/profile/[id]', params: { id: '13179' } }), 500);
   }, []);
   const atTop = useRef(true);
@@ -152,13 +159,13 @@ export default function Home() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
-        <Text style={[styles.title, { color: colors.text, flex: 1 }]}>{FEEDS.find((f) => f.key === feed)?.label}</Text>
+        <Text style={[styles.title, { color: colors.text, flex: 1 }]}>{t(FEEDS.find((f) => f.key === feed)?.label ?? '')}</Text>
         <ServerRings stats={stats} colors={colors} />
       </View>
 
       {pending.length > 0 && (
         <Pressable onPress={showPending} style={[styles.pill, { backgroundColor: colors.accent }]}>
-          <Text style={[styles.pillText, { color: colors.onAccent }]}>↑ 新しい投稿 {pending.length}件</Text>
+          <Text style={[styles.pillText, { color: colors.onAccent }]}>↑ {t('新しい投稿 {n}件', { n: pending.length })}</Text>
         </Pressable>
       )}
 
@@ -176,7 +183,7 @@ export default function Home() {
             onEndReached={loadMore}
             onEndReachedThreshold={0.6}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load())} tintColor={colors.accent} />}
-            ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>まだ投稿がありません</Text>}
+            ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>{t('まだ投稿がありません')}</Text>}
             ListFooterComponent={loadingMore ? <ActivityIndicator style={{ margin: 20 }} color={colors.accent} /> : <View style={{ height: 90 }} />}
           />
         )}
@@ -188,7 +195,7 @@ export default function Home() {
           const on = f.key === feed;
           return (
             <Pressable key={f.key} onPress={() => (select(), setFeed(f.key))} accessibilityState={{ selected: on }} style={[styles.feed, on && { backgroundColor: colors.raised }]}>
-              <Text style={[styles.feedText, { color: on ? colors.accentText : colors.muted, fontWeight: on ? '700' : '600' }]}>{f.label}</Text>
+              <Text style={[styles.feedText, { color: on ? colors.accentText : colors.muted, fontWeight: on ? '700' : '600' }]}>{t(f.label)}</Text>
             </Pressable>
           );
         })}
