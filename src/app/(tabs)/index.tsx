@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComposeButton } from '@/components/ComposeButton';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { ServerRings } from '@/components/ServerRings';
-import { StatusCard } from '@/components/StatusCard';
+import { boostMenu, StatusCard } from '@/components/StatusCard';
 import { onTabReselect } from '@/lib/events';
 import { compareIds, type Feed, type Status } from '@/lib/mastodon';
 import { select } from '@/lib/haptics';
@@ -47,8 +47,13 @@ export default function Home() {
         const s = l.find((x) => !x.reblog && x.content.includes('<a ')) ?? l[0];
         if (s) setTimeout(() => openStatus(s), 300);
       });
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'sheet-boost')
+      client?.accountStatuses('13179', { exclude_replies: true }).then((l) => {
+        setStatuses(l);
+        setTimeout(() => l[0] && boostMenu(l[0], () => {}), 1500);
+      });
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('settings')) setTimeout(() => router.navigate('/settings'), 500);
-    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('compose')) setTimeout(() => router.push('/compose'), 500);
+    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('compose') || process.env.EXPO_PUBLIC_UI_TEST === 'sheet-visibility') setTimeout(() => router.push('/compose'), 500);
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('profile')) setTimeout(() => router.push({ pathname: '/profile/[id]', params: { id: '13179' } }), 500);
   }, []);
   const atTop = useRef(true);

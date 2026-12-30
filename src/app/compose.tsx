@@ -1,12 +1,16 @@
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
+import type { PasteEventPayload } from 'expo-clipboard';
+import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { QuotedStatus } from '@/components/QuotedStatus';
+import { showSheet, type SheetIcon } from '@/components/Sheet';
 import { failure, select, success, tap } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import { ApiError, type Client, type CustomEmoji, type MediaAttachment, type Status } from '@/lib/mastodon';
@@ -237,7 +241,73 @@ export default function Compose() {
     doSend();
   };
 
-  const cycleVisibility = () => setVisibility((v) => VISIBILITY[(VISIBILITY.indexOf(v) + 1) % VISIBILITY.length]);
+  const VIS_ICON: Record<Status['visibility'], SheetIcon> = { public: 'public', unlisted: 'unlisted', private: 'private', direct: 'direct' };
+  const VIS_SUB: Record<Status['visibility'], string> = {
+    public: t('だれでも見られて、公開タイムラインにも出ます'),
+    unlisted: t('だれでも見られますが、公開タイムラインには出ません'),
+    private: t('フォロワーだけが見られます'),
+    direct: t('本文で @ を付けた人だけが見られます'),
+  };
+  const chooseVisibilityRef = useRef(() => {});
+  const chooseVisibility = () => {
+    tap();
+    const typing = keyboard > 0;
+    Keyboard.dismiss();
+    showSheet({
+      title: t('公開範囲'),
+      items: VISIBILITY.map((v) => ({
+        label: t(VISIBILITY_LABEL[v]),
+        sub: VIS_SUB[v],
+        icon: VIS_ICON[v],
+        selected: v === visibility,
+        onPress: () => {
+          setVisibility(v);
+          if (typing) setTimeout(() => input.current?.focus(), 100);
+        },
+      })),
+    });
+  };
+
+  chooseVisibilityRef.current = chooseVisibility;
+
+  // An image on the clipboard (a screenshot, say) can be pasted in with the system paste button
+  const [clipImage, setClipImage] = useState(false);
+  useEffect(() => {
+    const check = () => Clipboard.hasImageAsync().then(setClipImage).catch(() => {});
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'compose-paste') Clipboard.setImageAsync('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==').then(check);
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'sheet-visibility') setTimeout(() => chooseVisibilityRef.current(), 1500);
+    check();
+    const sub = Clipboard.addClipboardListener(check);
+    const app = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => {
+      sub.remove();
+      app.remove();
+    };
+  }, []);
+
+  const pasteImage = (data: string) => {
+    if (poll) return Alert.alert(t('アンケートと画像は一緒に付けられません'));
+    if (media.length >= MAX_MEDIA) return Alert.alert(t('画像は4枚までです'));
+    const m = data.match(/^data:(image\/\w+);base64,([\s\S]*)$/);
+    if (!m) return;
+    try {
+      const ext = m[1] === 'image/png' ? 'png' : 'jpg';
+      const file = new File(Paths.cache, `paste-${Date.now()}.${ext}`);
+      file.create();
+      file.write(m[2], { encoding: 'base64' });
+      const a: Attachment = { key: `p-${Date.now()}`, uri: file.uri, description: '', uploading: true };
+      setMedia((list) => [...list, a]);
+      upload(a, { uri: file.uri, fileName: file.name, mimeType: m[1] } as ImagePicker.ImagePickerAsset);
+      success();
+    } catch (e) {
+      Alert.alert(t('画像を貼り付けられませんでした'), e instanceof Error ? e.message : String(e));
+    }
+  };
+  const onPaste = (p: PasteEventPayload) => p.type === 'image' && pasteImage(p.data);
+  const pasteFallback = async () => {
+    const img = await Clipboard.getImageAsync({ format: 'jpeg', jpegQuality: 0.9 }).catch(() => null);
+    if (img) pasteImage(img.data);
+  };
   const bottomSpace = panel ? 0 : keyboard;
 
   return (
@@ -349,6 +419,18 @@ export default function Compose() {
         {quoteId && (quoted ? <QuotedStatus status={quoted} colors={colors} /> : <ActivityIndicator color={colors.accent} />)}
       </ScrollView>
 
+      {clipImage && !poll && media.length < MAX_MEDIA && (
+        <View style={[styles.pasteBar, { borderTopColor: colors.line }]}>
+          <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>{t('コピーした画像があります')}</Text>
+          {Clipboard.isPasteButtonAvailable ? (
+            <Clipboard.ClipboardPasteButton onPress={onPaste} acceptedContentTypes={['image']} imageOptions={{ format: 'jpeg', jpegQuality: 0.9 }} backgroundColor={colors.accent} foregroundColor={colors.onAccent} cornerStyle="capsule" displayMode="iconAndLabel" style={{ height: 36, width: 120 }} />
+          ) : (
+            <Pressable onPress={pasteFallback} style={[styles.chip, { borderColor: colors.accent }]}>
+              <Text style={{ color: colors.accentText, fontWeight: '700', fontSize: 13 }}>{t('貼り付け')}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <View testID="compose-toolbar" style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: bottomSpace > 0 || panel ? 8 : 8 + insets.bottom }]}>
         <Pressable onPress={pickImages} hitSlop={6} style={styles.tool} accessibilityLabel={t('画像を添付')}>
           <ToolIcon kind="image" color={media.length ? colors.accentText : colors.text} />
@@ -359,7 +441,7 @@ export default function Compose() {
         <Pressable onPress={togglePoll} hitSlop={6} style={[styles.tool, poll && { backgroundColor: colors.accentSoft }]} accessibilityLabel={t('アンケート')}>
           <ToolIcon kind="poll" color={poll ? colors.accentText : colors.text} />
         </Pressable>
-        <Pressable onPress={cycleVisibility} style={[styles.chip, { borderColor: colors.line }]}>
+        <Pressable onPress={chooseVisibility} style={[styles.chip, { borderColor: colors.line }]} accessibilityLabel={t('公開範囲')}>
           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{t(VISIBILITY_LABEL[visibility])}</Text>
         </Pressable>
         <Pressable onPress={() => setCw((c) => (c === null ? '' : null))} style={[styles.chip, { borderColor: cw !== null ? colors.accentLine : colors.line, backgroundColor: cw !== null ? colors.accentSoft : 'transparent' }]}>
@@ -413,6 +495,7 @@ const styles = StyleSheet.create({
   pollMultiple: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32 },
   check: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   smallChip: { height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, justifyContent: 'center' },
+  pasteBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
   tool: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   chip: { height: 32, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, justifyContent: 'center', marginLeft: 2 },

@@ -1,5 +1,14 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "この投稿は引用できません": "This post can’t be quoted",
+  "公開範囲": "Visibility",
+  "だれでも見られて、公開タイムラインにも出ます": "Anyone can see it, and it appears on public timelines",
+  "だれでも見られますが、公開タイムラインには出ません": "Anyone can see it, but it stays off public timelines",
+  "フォロワーだけが見られます": "Only your followers can see it",
+  "本文で @ を付けた人だけが見られます": "Only people you @mention can see it",
+  "画像を貼り付けられませんでした": "Couldn’t paste the image",
+  "コピーした画像があります": "You have a copied image",
+  "貼り付け": "Paste",
   "投稿#send": "Post",
   "投稿#detail": "Post",
   "投稿#settings": "Posting",

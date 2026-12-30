@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationBanner } from '@/components/NotificationBanner';
+import { SheetHost } from '@/components/Sheet';
 import { LockGate } from '@/lib/lock';
 import { NotifyProvider } from '@/lib/notify';
 import { StoreProvider, useStore } from '@/lib/store';
@@ -32,6 +33,7 @@ function RootStack() {
         <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />
       </Stack>
       {signedIn && <NotificationBanner />}
+      <SheetHost />
       </NotifyProvider>
     </StreamProvider>
     </LockGate>

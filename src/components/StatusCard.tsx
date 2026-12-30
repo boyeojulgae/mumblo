@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo } from 'react';
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { PollView } from '@/components/PollView';
+import { showSheet } from '@/components/Sheet';
 import { EmojiText, RichText } from '@/components/RichText';
 import { t } from '@/lib/i18n';
 import { relativeTime, type Reaction, type Status } from '@/lib/mastodon';
@@ -46,27 +47,16 @@ export function openQuote(s: Status) {
   router.push({ pathname: '/compose', params: { quoteId: s.id } });
 }
 
-// Boost button: ask "boost" or "quote", like X
+// Boost button: a menu slides up asking "boost" or "quote", like X
 export function boostMenu(wrapper: Status, boost: (s: Status) => void) {
   const s = wrapper.reblog ?? wrapper;
   const quotable = canQuote(s);
-  const boostLabel = s.reblogged ? t('ブーストを取り消す') : t('ブーストする');
-  const quoteLabel = quotable ? t('引用する') : t('引用できません');
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options: [boostLabel, quoteLabel, t('キャンセル')], cancelButtonIndex: 2, disabledButtonIndices: quotable ? [] : [1], destructiveButtonIndex: s.reblogged ? 0 : undefined },
-      (i) => {
-        if (i === 0) boost(wrapper);
-        if (i === 1 && quotable) openQuote(s);
-      },
-    );
-  } else {
-    Alert.alert(t('ブースト'), undefined, [
-      { text: t('キャンセル'), style: 'cancel' },
-      ...(quotable ? [{ text: quoteLabel, onPress: () => openQuote(s) }] : []),
-      { text: boostLabel, onPress: () => boost(wrapper) },
-    ]);
-  }
+  showSheet({
+    items: [
+      { label: s.reblogged ? t('ブーストを取り消す') : t('ブーストする'), icon: s.reblogged ? 'unboost' : 'boost', danger: !!s.reblogged, onPress: () => boost(wrapper) },
+      { label: t('引用する'), sub: quotable ? undefined : t('この投稿は引用できません'), icon: 'quote', disabled: !quotable, onPress: () => openQuote(s) },
+    ],
+  });
 }
 
 // The quoted post inside a quote
@@ -136,15 +126,17 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
         </Text>
       )}
       <View style={styles.row}>
-        <Pressable onPress={() => openProfile(a.id)} hitSlop={4} accessibilityLabel={t('{name} のプロフィール', { name })}>
+        <Pressable onPress={() => openProfile(a.id)} style={styles.avatarLink} accessibilityLabel={t('{name} のプロフィール', { name })}>
           <Image source={a.avatar_static} style={styles.avatar} />
         </Pressable>
         <View style={styles.body}>
           <View style={styles.header}>
-            <EmojiText text={name} emojis={a.emojis} size={16 * scale} style={[styles.name, { color: colors.text, fontSize: 15 * scale }]} numberOfLines={1} />
-            <Text style={[styles.handle, { color: colors.muted }]} numberOfLines={1}>
-              @{a.acct}
-            </Text>
+            <Pressable onPress={() => openProfile(a.id)} style={styles.nameLink} hitSlop={{ top: 6, bottom: 6 }}>
+              <EmojiText text={name} emojis={a.emojis} size={16 * scale} style={[styles.name, { color: colors.text, fontSize: 15 * scale }]} numberOfLines={1} />
+              <Text style={[styles.handle, { color: colors.muted }]} numberOfLines={1}>
+                @{a.acct}
+              </Text>
+            </Pressable>
             {!detail && <Text style={[styles.time, { color: colors.muted }]}>{relativeTime(status.created_at)}</Text>}
           </View>
           {status.spoiler_text ? <Text style={[styles.cw, { color: colors.accentText }]}>⚠ {status.spoiler_text}</Text> : null}
@@ -216,11 +208,13 @@ const styles = StyleSheet.create({
   boostedBy: { fontSize: 12, marginLeft: 56, marginBottom: 4 },
   row: { flexDirection: 'row', gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 12 },
+  avatarLink: { alignSelf: 'flex-start', borderRadius: 12 },
+  nameLink: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
   body: { flex: 1, minWidth: 0, gap: 6 },
   header: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   name: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
-  handle: { fontSize: 13, flex: 1 },
-  time: { fontSize: 13 },
+  handle: { fontSize: 13, flexShrink: 1 },
+  time: { fontSize: 13, marginLeft: 'auto' },
   cw: { fontSize: 14, fontWeight: '600' },
   text: { fontSize: 15, lineHeight: 23 },
   mediaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
