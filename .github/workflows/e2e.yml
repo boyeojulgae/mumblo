@@ -9,6 +9,9 @@ on:
       flow:
         description: Flow file in .maestro (or "all")
         default: all
+      runner:
+        description: macOS runner label (macos-latest, or macos-15-intel when Apple-silicon Macs are busy)
+        default: macos-latest
 
 permissions:
   contents: write
@@ -18,7 +21,7 @@ env:
 
 jobs:
   e2e:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
