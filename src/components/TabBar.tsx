@@ -48,7 +48,7 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
           </View>
         )}
       </View>
-      <Text style={[styles.label, { color: colors.muted }]}>{t('アカウント')}</Text>
+      <Text style={[styles.label, { color: colors.muted }]}>{t('アカウント#tab')}</Text>
     </Pressable>
   );
 

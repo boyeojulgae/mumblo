@@ -4,6 +4,7 @@ export const EN: Record<string, string> = {
   "投稿#detail": "Post",
   "投稿#settings": "Posting",
   "フォロー#count": "Following",
+  "アカウント#tab": "Account",
   "新しい投稿 {n}件": "{n} new posts",
   "まだ投稿がありません": "No posts yet",
   "リアクションしました": "reacted",
