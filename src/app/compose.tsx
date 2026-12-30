@@ -303,6 +303,12 @@ export default function Compose() {
       Alert.alert(t('画像を貼り付けられませんでした'), e instanceof Error ? e.message : String(e));
     }
   };
+  // Simulator check (CI only): paste an image and upload it; without an account the server
+  // should answer "not logged in", which shows the image itself was sent properly
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_UI_TEST === 'upload') setTimeout(() => pasteImage('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), 1500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const onPaste = (p: PasteEventPayload) => p.type === 'image' && pasteImage(p.data);
   const pasteFallback = async () => {
     const img = await Clipboard.getImageAsync({ format: 'jpeg', jpegQuality: 0.9 }).catch(() => null);

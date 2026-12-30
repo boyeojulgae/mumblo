@@ -1,6 +1,8 @@
 // A small client for the Mastodon API, plus the Boyeodon additions
 // (see https://github.com/boyeojulgae/boyeodon/blob/boyeodon/docs/boyeodon/API.md).
 
+import { File as FSFile } from 'expo-file-system';
+
 import { t } from './i18n';
 export type Emoji = { shortcode: string; url: string; static_url: string };
 
@@ -299,7 +301,10 @@ export class Client {
   // Uploads an image; the server may still be processing it when this returns
   async uploadMedia(file: { uri: string; name: string; type: string }, description?: string) {
     const form = new FormData();
-    form.append('file', file as unknown as Blob);
+    // Expo's fetch can't send React Native's { uri, name, type } parts; it needs the file's bytes,
+    // which expo-file-system's File gives (it implements Blob)
+    const f = new FSFile(file.uri);
+    form.append('file', f as unknown as Blob, file.name);
     if (description) form.append('description', description);
     const res = await fetch(`https://${this.domain}/api/v2/media`, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' }, body: form });
     if (!res.ok) {

@@ -60,7 +60,7 @@ export default function Home() {
         setTimeout(() => l[0] && boostMenu(l[0], () => {}), 1500);
       });
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('settings')) setTimeout(() => router.navigate('/settings'), 500);
-    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('compose') || process.env.EXPO_PUBLIC_UI_TEST === 'sheet-visibility') setTimeout(() => router.push('/compose'), 500);
+    if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('compose') || process.env.EXPO_PUBLIC_UI_TEST === 'sheet-visibility' || process.env.EXPO_PUBLIC_UI_TEST === 'upload') setTimeout(() => router.push('/compose'), 500);
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('profile')) setTimeout(() => router.push({ pathname: '/profile/[id]', params: { id: '13179' } }), 500);
   }, []);
   const atTop = useRef(true);
