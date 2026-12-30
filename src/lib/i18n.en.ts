@@ -1,5 +1,13 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "フィルターされた通知 {n}件": "Filtered notifications: {n}",
+  "フォローしていない人などからの通知です。押して確認できます": "From people you don’t follow, and others. Tap to review.",
+  "フィルターされた通知": "Filtered notifications",
+  "サーバーの設定で分けられた通知です。受け入れると、その人からの通知が通知タブに届くようになります。": "Your server set these aside. Accept someone to get their notifications in Notifications.",
+  "フィルターされた通知はありません": "No filtered notifications",
+  "通知 {n}件": "{n} notifications",
+  "受け入れる": "Accept",
+  "消す": "Dismiss",
   "通知を読み込めませんでした": "Couldn’t load notifications",
   "画像を大きく見る": "View image",
   "長押しで絵文字のリアクション": "Long-press to react with an emoji",

@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Pressable, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServerRings } from '@/components/ServerRings';
@@ -31,6 +32,15 @@ export default function Notifications() {
   const [data, setData] = useState<GroupedNotifications | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [filtered, setFiltered] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      client?.filteredCount().then(setFiltered);
+      // Coming back from the filtered list (after accepting someone), show what came in
+      if (data) load();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [client]),
+  );
   const listRef = useRef<FlatList<NotificationGroup>>(null);
 
   const load = useCallback(async () => {
@@ -117,7 +127,19 @@ export default function Notifications() {
           data={data.notification_groups}
           keyExtractor={(g) => g.group_key}
           renderItem={renderItem}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load())} tintColor={colors.accent} />}
+          ListHeaderComponent={
+            filtered > 0 ? (
+              <Pressable onPress={() => router.push('/notification-requests')} style={({ pressed }) => [styles.filtered, { borderBottomColor: colors.line, backgroundColor: pressed ? colors.surface : colors.accentSoft + '55' }]}>
+                <Text style={{ color: colors.accentText, fontSize: 18 }}>⚑</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>{t('フィルターされた通知 {n}件', { n: filtered })}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{t('フォローしていない人などからの通知です。押して確認できます')}</Text>
+                </View>
+                <Text style={{ color: colors.muted }}>›</Text>
+              </Pressable>
+            ) : undefined
+          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load(), client?.filteredCount().then(setFiltered))} tintColor={colors.accent} />}
           ListEmptyComponent={<Text style={[styles.empty, { color: colors.muted }]}>{t('通知はまだありません')}</Text>}
         />
       )}
@@ -138,4 +160,5 @@ const styles = StyleSheet.create({
   line: { fontSize: 14, lineHeight: 21 },
   quote: { fontSize: 13, lineHeight: 19, padding: 10, borderRadius: 12, overflow: 'hidden' },
   empty: { textAlign: 'center', marginTop: 40 },
+  filtered: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
 });

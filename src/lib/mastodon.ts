@@ -193,6 +193,8 @@ export function groupNotifications(list: Notification[]): GroupedNotifications {
   return { accounts: [...accounts.values()], statuses: [...statuses.values()], notification_groups: groups };
 }
 
+export type NotificationRequest = { id: string; created_at: string; updated_at: string; account: Account; notifications_count: string | number; last_status?: Status | null };
+
 export class Client {
   constructor(public readonly domain: string, private readonly token: string) {}
 
@@ -299,6 +301,29 @@ export class Client {
 
   blockDomain(domain: string, on: boolean) {
     return this.request<unknown>(on ? 'POST' : 'DELETE', '/api/v1/domain_blocks', { domain });
+  }
+
+  // Mastodon 4.3+ holds some notifications back (e.g. private mentions from people you don't
+  // follow) as "requests". Older servers answer 404: then there is nothing filtered.
+  async filteredCount(): Promise<number> {
+    try {
+      const p = await this.request<{ summary?: { pending_requests_count?: number } }>('GET', '/api/v2/notifications/policy');
+      return p.summary?.pending_requests_count ?? 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  notificationRequests() {
+    return this.request<NotificationRequest[]>('GET', '/api/v1/notifications/requests?limit=40');
+  }
+
+  acceptRequest(id: string) {
+    return this.request<unknown>('POST', `/api/v1/notifications/requests/${id}/accept`);
+  }
+
+  dismissRequest(id: string) {
+    return this.request<unknown>('POST', `/api/v1/notifications/requests/${id}/dismiss`);
   }
 
   latestNotifications(limit = 10) {

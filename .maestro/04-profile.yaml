@@ -1,0 +1,38 @@
+# Someone else's profile: follow, unfollow (with the confirmation), the ⋯ menu and the
+# mention button. Follows only the other test account, and the workflow unfollows afterwards.
+appId: xyz.pulpunte-chinpun.mumblo
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Notifications"
+    timeout: 60000
+- tapOn: { text: "Search" }
+- tapOn: { text: "Keywords, @accounts, #hashtags" }
+- inputText: "@${ACCT2}"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: { text: "Accounts", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 60-search-account
+- tapOn: { text: ".*@${ACCT2}.*", index: 1 }
+- waitForAnimationToEnd
+- takeScreenshot: 61-other-profile
+- tapOn: { text: "Follow", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 62-followed
+- tapOn: { text: "Following", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 63-unfollow-confirm
+- tapOn: { text: "Unfollow", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 64-unfollowed
+- tapOn: { text: "More" }
+- waitForAnimationToEnd
+- takeScreenshot: 65-profile-menu
+- tapOn: { point: "50%,10%", optional: true }
+- waitForAnimationToEnd
+- tapOn: { text: "Mention" }
+- waitForAnimationToEnd
+- takeScreenshot: 66-mention-compose
+- tapOn: { text: "Cancel" }
