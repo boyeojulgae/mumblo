@@ -90,7 +90,9 @@ export default function SettingsScreen() {
 
 
   return (
-    <ScrollView style={{ backgroundColor: colors.surface }} contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 40, paddingHorizontal: 16 }}>
+    // The list scrolls below the status bar instead of showing through behind the clock
+    <View style={{ flex: 1, backgroundColor: colors.surface, paddingTop: insets.top }}>
+    <ScrollView style={{ backgroundColor: colors.surface }} contentContainerStyle={{ paddingTop: 10, paddingBottom: 40, paddingHorizontal: 16 }}>
       <Text style={[styles.title, { color: colors.text }]}>{t('設定')}</Text>
 
       {current && (
@@ -205,6 +207,7 @@ export default function SettingsScreen() {
         <Text style={[styles.version, { color: colors.muted }]}>Mumblo {version}</Text>
       </Pressable>
     </ScrollView>
+    </View>
   );
 }
 

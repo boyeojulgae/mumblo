@@ -458,7 +458,7 @@ export default function Compose() {
         <Pressable onPress={togglePoll} hitSlop={6} style={[styles.tool, poll && { backgroundColor: colors.accentSoft }]} accessibilityLabel={t('アンケート')}>
           <ToolIcon kind="poll" color={poll ? colors.accentText : colors.text} />
         </Pressable>
-        <Pressable onPress={chooseVisibility} style={[styles.chip, { borderColor: colors.line }]} accessibilityLabel={t('公開範囲')}>
+        <Pressable onPress={chooseVisibility} style={[styles.chip, { borderColor: colors.line }]} accessibilityLabel={`${t('公開範囲')}: ${t(VISIBILITY_LABEL[visibility])}`}>
           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{t(VISIBILITY_LABEL[visibility])}</Text>
         </Pressable>
         <Pressable onPress={() => setCw((c) => (c === null ? '' : null))} style={[styles.chip, { borderColor: cw !== null ? colors.accentLine : colors.line, backgroundColor: cw !== null ? colors.accentSoft : 'transparent' }]}>
