@@ -129,7 +129,7 @@ export default function Notifications() {
           renderItem={renderItem}
           ListHeaderComponent={
             filtered > 0 ? (
-              <Pressable onPress={() => router.push('/notification-requests')} style={({ pressed }) => [styles.filtered, { borderBottomColor: colors.line, backgroundColor: pressed ? colors.surface : colors.accentSoft + '55' }]}>
+              <Pressable onPress={() => router.push('/notification-requests')} accessibilityRole="button" accessibilityLabel={t('フィルターされた通知 {n}件', { n: filtered })} accessibilityHint={t('フォローしていない人などからの通知です。押して確認できます')} style={({ pressed }) => [styles.filtered, { borderBottomColor: colors.line, backgroundColor: pressed ? colors.surface : colors.accentSoft + '55' }]}>
                 <Text style={{ color: colors.accentText, fontSize: 18 }}>⚑</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: '700' }}>{t('フィルターされた通知 {n}件', { n: filtered })}</Text>
