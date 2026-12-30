@@ -19,6 +19,7 @@ function Page({ m, width, height, onTap, onClose, onDrag }: { m: MediaAttachment
   const zoom = useRef(1);
   const lastTap = useRef(0);
   const single = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [aspect, setAspect] = useState(m.meta?.small?.aspect ?? 0);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     zoom.current = e.nativeEvent.zoomScale ?? 1;
@@ -36,6 +37,14 @@ function Page({ m, width, height, onTap, onClose, onDrag }: { m: MediaAttachment
       if (zoom.current > 1.05) ref.current?.scrollResponderZoomTo({ x: 0, y: 0, width, height, animated: true });
       else ref.current?.scrollResponderZoomTo({ x: x - width / 5, y: y - height / 5, width: width / 2.5, height: height / 2.5, animated: true });
       return;
+    }
+    // Outside the picture (the black area): close straight away
+    if (zoom.current <= 1.01 && aspect > 0) {
+      const w = Math.min(width, height * aspect);
+      const h = w / aspect;
+      const left = (width - w) / 2;
+      const top = (height - h) / 2;
+      if (x < left || x > left + w || y < top || y > top + h) return onClose();
     }
     lastTap.current = now;
     single.current = setTimeout(onTap, 280);
@@ -58,7 +67,7 @@ function Page({ m, width, height, onTap, onClose, onDrag }: { m: MediaAttachment
       scrollEventThrottle={16}
     >
       <Pressable onPress={(e) => tap(e.nativeEvent.locationX, e.nativeEvent.locationY)} style={{ width, height }}>
-        <Image source={m.url} placeholder={m.preview_url ? { uri: m.preview_url } : undefined} style={{ width, height }} contentFit="contain" accessibilityLabel={m.description ?? t('画像')} />
+        <Image source={m.url} placeholder={m.preview_url ? { uri: m.preview_url } : undefined} onLoad={(e) => e.source.height && setAspect(e.source.width / e.source.height)} style={{ width, height }} contentFit="contain" accessibilityLabel={m.description ?? t('画像')} />
       </Pressable>
     </ScrollView>
   );
@@ -94,7 +103,7 @@ export function MediaViewerHost() {
   const m = shown?.media[index];
 
   return (
-    <Modal visible={!!shown} transparent animationType="fade" onRequestClose={close} statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={!!shown} transparent animationType="none" onRequestClose={close} statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
       <StatusBar hidden={!chrome} barStyle="light-content" />
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: fade }]} />
       {shown && (

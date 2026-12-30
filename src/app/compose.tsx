@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, AppState, Keyboard, Platform, Pressable, Scro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { MediaViewerHost, showMedia } from '@/components/MediaViewer';
 import { QuotedStatus } from '@/components/QuotedStatus';
 import { SheetHost, showSheet, type SheetIcon } from '@/components/Sheet';
 import { failure, select, success, tap } from '@/lib/haptics';
@@ -357,7 +358,9 @@ export default function Compose() {
           <View style={styles.mediaRow}>
             {media.map((m) => (
               <View key={m.key} style={[styles.thumb, { backgroundColor: colors.surface }]}>
-                <Image source={m.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <Pressable onPress={() => showMedia(media.map((x) => ({ id: x.key, type: 'image', url: x.uri, preview_url: null, description: x.description || null })), media.indexOf(m))} style={StyleSheet.absoluteFill} accessibilityLabel={t('画像を大きく見る')}>
+                  <Image source={m.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
+                </Pressable>
                 {m.uploading && (
                   <View style={[StyleSheet.absoluteFill, styles.thumbCover]}>
                     <ActivityIndicator color="#fff" />
@@ -478,6 +481,7 @@ export default function Compose() {
         </View>
       )}
       <SheetHost />
+      <MediaViewerHost />
     </View>
   );
 }

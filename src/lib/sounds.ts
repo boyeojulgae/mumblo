@@ -26,14 +26,14 @@ const FILES: Record<Exclude<SoundName, 'off'>, number> = {
 let ready: Promise<void> | null = null;
 const players = new Map<SoundName, AudioPlayer>();
 
-function setup() {
+export function setupAudio() {
   ready ??= setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {});
   return ready;
 }
 
 export async function playSound(name: SoundName) {
   if (name === 'off') return;
-  await setup();
+  await setupAudio();
   let p = players.get(name);
   if (!p) {
     p = createAudioPlayer(FILES[name]);

@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import { useAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Boyeo } from '@/components/Boyeo';
 import { BUBBLE_COLORS } from '@/lib/theme';
 import { t } from '@/lib/i18n';
+import { setupAudio } from '@/lib/sounds';
 
 // もごもごキャッチ: catch everyone's mumbles, dodge the grey spam.
 // Opened by tapping the version in Settings seven times.
@@ -38,6 +40,17 @@ export default function Game() {
   const [newBest, setNewBest] = useState(false);
   const g = useRef({ x: width / 2, bubbles: [] as Bubble[], pops: [] as Pop[], score: 0, lives: 3, t: 0, tilt: 0, id: 1 });
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Background music, looping for as long as the game is open (silent when the iPhone is on mute)
+  const bgm = useAudioPlayer(require('../../assets/sounds/mogomogo_catch_bgm.m4a'));
+  useEffect(() => {
+    bgm.loop = true;
+    bgm.volume = 0.6;
+    setupAudio().then(() => bgm.play());
+    // The music stops while Mumblo is in the background and comes back with it
+    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? bgm.play() : bgm.pause()));
+    return () => sub.remove();
+  }, [bgm]);
 
   useEffect(() => {
     AsyncStorage.getItem(BEST_KEY).then((v) => setBest(Number(v ?? 0)));
