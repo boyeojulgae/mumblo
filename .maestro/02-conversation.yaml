@@ -13,7 +13,7 @@ appId: xyz.pulpunte-chinpun.mumblo
 - tapOn: { text: "Visibility:.*" }
 - waitForAnimationToEnd
 - takeScreenshot: 20-visibility-sheet
-- tapOn: { text: "Mentioned only.*" }
+- tapOn: { text: "(?s)Mentioned only.*" }
 - waitForAnimationToEnd
 - takeScreenshot: 21-compose-ready
 # Never post publicly: stop here unless the chip now says "Mentioned only"
@@ -23,25 +23,25 @@ appId: xyz.pulpunte-chinpun.mumblo
 - takeScreenshot: 22-after-post
 - tapOn: { text: "Switch account.*" }
 - waitForAnimationToEnd
-- tapOn: { text: ".*@${ACCT2}.*" }
+- tapOn: { text: "(?s).*@${ACCT2}.*" }
 - waitForAnimationToEnd
 - tapOn: { text: "Notifications" }
 - waitForAnimationToEnd
 - takeScreenshot: 23a-notifications-tab
 # Mastodon 4.3+ holds back private mentions from people you don't follow. The first time,
 # accept the other test account; after that its mentions come straight in.
-- tapOn: { text: "Filtered notifications.*", optional: true }
+- tapOn: { text: "(?s)Filtered notifications.*", optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 23b-filtered
 - tapOn: { text: "Accept", index: 0, optional: true }
 - waitForAnimationToEnd
-- tapOn: { text: ".*Back", optional: true }
+- tapOn: { text: "(?s).*Back", optional: true }
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: ".*Mumblo e2e ${RUN}.*"
+    visible: "(?s).*Mumblo e2e ${RUN}.*"
     timeout: 30000
 - takeScreenshot: 23-notification
-- tapOn: { text: ".*Mumblo e2e ${RUN}.*" }
+- tapOn: { text: "(?s).*Mumblo e2e ${RUN}.*" }
 - waitForAnimationToEnd
 - takeScreenshot: 24-detail
 - tapOn: { text: "Favourite", index: 0, optional: true }
@@ -50,7 +50,7 @@ appId: xyz.pulpunte-chinpun.mumblo
 - longPressOn: { text: "Favourite", index: 0, optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 26-reaction-picker
-- tapOn: { text: ".*React with.*", index: 0, optional: true }
+- tapOn: { text: "(?s).*React with.*", index: 0, optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 27-reacted
 - tapOn: { text: "Boost", index: 0, optional: true }

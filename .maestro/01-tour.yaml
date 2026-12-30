@@ -32,7 +32,7 @@ appId: xyz.pulpunte-chinpun.mumblo
 - tapOn: { text: "Switch account.*", optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 09-accounts
-- tapOn: { text: ".*@${ACCT1}.*", optional: true }
+- tapOn: { text: "(?s).*@${ACCT1}.*", optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 10-my-profile
 - tapOn: { text: "More", optional: true }
