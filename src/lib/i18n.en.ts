@@ -5,7 +5,7 @@ export const EN: Record<string, string> = {
   "フィルターされた通知": "Filtered notifications",
   "サーバーの設定で分けられた通知です。受け入れると、その人からの通知が通知タブに届くようになります。": "Your server set these aside. Accept someone to get their notifications in Notifications.",
   "フィルターされた通知はありません": "No filtered notifications",
-  "通知 {n}件": "{n} notifications",
+  "通知 {n}件": "Notifications: {n}",
   "受け入れる": "Accept",
   "消す": "Dismiss",
   "通知を読み込めませんでした": "Couldn’t load notifications",

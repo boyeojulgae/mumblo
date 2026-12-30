@@ -131,7 +131,13 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
   const name = a.display_name || a.username;
 
   return (
-    <Pressable onPress={open} onLongPress={() => onLongPress(wrapper)} delayLongPress={350} style={({ pressed }) => [styles.card, { borderBottomColor: colors.line, backgroundColor: pressed && open ? colors.surface : 'transparent' }]}>
+    <Pressable
+      onPress={open}
+      onLongPress={() => onLongPress(wrapper)}
+      delayLongPress={350}
+      // Not one big button: VoiceOver (and tests) must reach reply, boost, favourite and links inside
+      accessible={false}
+      style={({ pressed }) => [styles.card, { borderBottomColor: colors.line, backgroundColor: pressed && open ? colors.surface : 'transparent' }]}>
       {wrapper.reblog && (
         <Text style={[styles.boostedBy, { color: colors.muted }]} numberOfLines={1}>
           ↻ {t('{name} さんがブースト', { name: wrapper.account.display_name || wrapper.account.username })}
