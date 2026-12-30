@@ -13,8 +13,10 @@ export type SheetIcon = 'boost' | 'unboost' | 'quote' | 'public' | 'unlisted' | 
 export type SheetItem = { label: string; sub?: string; icon?: SheetIcon; danger?: boolean; disabled?: boolean; selected?: boolean; onPress: () => void };
 type Sheet = { title?: string; items: SheetItem[] };
 
-let show: ((s: Sheet) => void) | null = null;
-export const showSheet = (s: Sheet) => show?.(s);
+// Screens shown over everything else (the full-screen compose screen) need their own host,
+// because a menu from the root would open behind them. The newest host draws the menu.
+const hosts: ((s: Sheet) => void)[] = [];
+export const showSheet = (s: Sheet) => hosts[hosts.length - 1]?.(s);
 
 function Icon({ kind, color }: { kind: SheetIcon; color: string }) {
   const p = { stroke: color, strokeWidth: 1.9, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -46,14 +48,16 @@ export function SheetHost() {
   const pending = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    show = (s) => {
+    const show = (s: Sheet) => {
       setSheet(s);
       setVisible(true);
       slide.setValue(0);
       Animated.spring(slide, { toValue: 1, useNativeDriver: true, damping: 22, stiffness: 260, mass: 0.9 }).start();
     };
+    hosts.push(show);
     return () => {
-      show = null;
+      const i = hosts.lastIndexOf(show);
+      if (i >= 0) hosts.splice(i, 1);
     };
   }, [slide]);
 

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { QuotedStatus } from '@/components/QuotedStatus';
-import { showSheet, type SheetIcon } from '@/components/Sheet';
+import { SheetHost, showSheet, type SheetIcon } from '@/components/Sheet';
 import { failure, select, success, tap } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import { ApiError, type Client, type CustomEmoji, type MediaAttachment, type Status } from '@/lib/mastodon';
@@ -471,6 +471,7 @@ export default function Compose() {
           )}
         </View>
       )}
+      <SheetHost />
     </View>
   );
 }
