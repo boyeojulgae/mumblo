@@ -92,15 +92,26 @@ const StoreContext = createContext<Store | null>(null);
 const TEST_DOMAIN = process.env.EXPO_PUBLIC_TEST_DOMAIN ?? '';
 const TEST_TOKENS = (process.env.EXPO_PUBLIC_TEST_TOKENS ?? '').split(',').filter(Boolean);
 
+// Unsigned simulator builds can't use the Keychain, so test tokens are also kept in memory
+const testTokenByKey = new Map<string, string>();
+export let testSignInError = '';
+
+async function readToken(key: string) {
+  return testTokenByKey.get(key) ?? (await SecureStore.getItemAsync(tokenKey(key)));
+}
+
 async function signInTestAccounts(): Promise<SavedAccount[]> {
   const list: SavedAccount[] = [];
   for (const token of TEST_TOKENS) {
     try {
       const a = await new Client(TEST_DOMAIN, token).verifyCredentials();
       const key = `${a.id}@${TEST_DOMAIN}`;
-      await SecureStore.setItemAsync(tokenKey(key), token);
+      testTokenByKey.set(key, token);
+      await SecureStore.setItemAsync(tokenKey(key), token).catch(() => {});
       list.push({ key, id: a.id, domain: TEST_DOMAIN, acct: `${a.username}@${TEST_DOMAIN}`, displayName: a.display_name || a.username, avatar: a.avatar_static, color: nextAccentColor(list.map((x) => x.color)) });
-    } catch {}
+    } catch (e) {
+      testSignInError = e instanceof Error ? e.message : String(e);
+    }
   }
   await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list));
   return list;
@@ -128,7 +139,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAccounts(list);
       setCurrentKey(key);
       if (savedSettings) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
-      if (key) setToken(await SecureStore.getItemAsync(tokenKey(key)));
+      if (key) setToken(await readToken(key));
       setReady(true);
     })();
   }, []);
@@ -139,7 +150,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const switchAccount = useCallback(async (key: string) => {
-    const t = await SecureStore.getItemAsync(tokenKey(key));
+    const t = await readToken(key);
     setToken(t);
     setCurrentKey(key);
     await AsyncStorage.setItem(CURRENT_KEY, key);

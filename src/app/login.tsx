@@ -4,7 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleShee
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Boyeo } from '@/components/Boyeo';
-import { useStore } from '@/lib/store';
+import { testSignInError, useStore } from '@/lib/store';
 import { t } from '@/lib/i18n';
 
 export default function Login() {
@@ -38,6 +38,8 @@ export default function Login() {
           <Boyeo size={110} />
           <Text style={[styles.title, { color: colors.text }]}>Mumblo</Text>
           <Text style={[styles.lead, { color: colors.muted }]}>{t('使っている Mastodon のサーバーを入れてください')}</Text>
+          {/* CI test builds only: why the test accounts didn't sign in */}
+          {!!testSignInError && <Text style={{ color: '#e5484d', fontSize: 12, textAlign: 'center' }}>Test sign-in failed: {testSignInError}</Text>}
         </View>
         <View style={styles.form}>
           <TextInput
