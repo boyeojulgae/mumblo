@@ -1,5 +1,6 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "この投稿はブーストできません": "This post can’t be boosted",
   "フィルターされた通知 {n}件": "Filtered notifications: {n}",
   "フォローしていない人などからの通知です。押して確認できます": "From people you don’t follow, and others. Tap to review.",
   "フィルターされた通知": "Filtered notifications",

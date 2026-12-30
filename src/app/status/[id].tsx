@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,16 @@ export default function StatusDetail() {
   }, []);
   const actions = useStatusActions(client, update);
 
+  // Reload when coming back to this screen (after replying, say), so new replies show up
+  const [visits, setVisits] = useState(0);
+  const first = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (first.current) first.current = false;
+      else setVisits((v) => v + 1);
+    }, []),
+  );
+
   useEffect(() => {
     if (!client || !id) return;
     let alive = true;
@@ -45,14 +55,14 @@ export default function StatusDetail() {
         setAncestors(ctx.ancestors);
         setDescendants(ctx.descendants);
         // Keep the post itself in view when there are earlier replies above it
-        if (ctx.ancestors.length) setTimeout(() => listRef.current?.scrollToIndex({ index: ctx.ancestors.length, animated: false, viewPosition: 0 }), 50);
+        if (ctx.ancestors.length && visits === 0) setTimeout(() => listRef.current?.scrollToIndex({ index: ctx.ancestors.length, animated: false, viewPosition: 0 }), 50);
       })
       .catch(() => alive && setFailed(true))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [client, id]);
+  }, [client, id, visits]);
 
   const rows: Row[] = main ? [...ancestors.map((s) => ({ s })), { s: main, main: true }, ...descendants.map((s) => ({ s }))] : [];
 

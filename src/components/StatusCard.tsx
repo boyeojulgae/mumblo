@@ -50,12 +50,14 @@ export function openQuote(s: Status) {
 }
 
 // Boost button: a menu slides up asking "boost" or "quote", like X
-export function boostMenu(wrapper: Status, boost: (s: Status) => void) {
+export function boostMenu(wrapper: Status, boost: (s: Status) => void, myId?: string) {
   const s = wrapper.reblog ?? wrapper;
   const quotable = canQuote(s);
+  // Mastodon only lets public and unlisted posts be boosted (and your own followers-only ones)
+  const boostable = s.visibility === 'public' || s.visibility === 'unlisted' || (s.visibility === 'private' && s.account.id === myId);
   showSheet({
     items: [
-      { label: s.reblogged ? t('ブーストを取り消す') : t('ブーストする'), icon: s.reblogged ? 'unboost' : 'boost', danger: !!s.reblogged, onPress: () => boost(wrapper) },
+      { label: s.reblogged ? t('ブーストを取り消す') : t('ブーストする'), sub: boostable || s.reblogged ? undefined : t('この投稿はブーストできません'), icon: s.reblogged ? 'unboost' : 'boost', danger: !!s.reblogged, disabled: !boostable && !s.reblogged, onPress: () => boost(wrapper) },
       { label: t('引用する'), sub: quotable ? undefined : t('この投稿は引用できません'), icon: 'quote', disabled: !quotable, onPress: () => openQuote(s) },
     ],
   });
@@ -204,7 +206,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               <Icon d={ICONS.reply} color={colors.muted} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.replies_count}</Text>
             </Pressable>
-            <Pressable accessibilityLabel={t('ブースト')} hitSlop={8} style={styles.action} onPress={() => boostMenu(wrapper, onBoost)}>
+            <Pressable accessibilityLabel={t('ブースト')} hitSlop={8} style={styles.action} onPress={() => boostMenu(wrapper, onBoost, current?.id)}>
               <Icon d={ICONS.boost} color={status.reblogged ? colors.accentText : colors.muted} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.reblogs_count}</Text>
             </Pressable>
