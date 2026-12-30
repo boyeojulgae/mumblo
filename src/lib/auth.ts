@@ -9,7 +9,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
 import { Client, type Account } from './mastodon';
-import { t } from './i18n';
+import { lang, t } from './i18n';
 
 export const SCOPES = 'read write follow admin:read';
 
@@ -62,10 +62,13 @@ export async function signIn(rawDomain: string): Promise<SignInResult | null> {
       redirect_uri: redirectUri,
       response_type: 'code',
       scope: SCOPES,
-      lang: 'ja',
+      lang: lang(),
+      // Always show the login form, so another account on the same server can sign in
+      force_login: 'true',
     });
 
-  const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, redirectUri);
+  // A fresh browser session without saved cookies, so the account already signed in isn't reused
+  const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, redirectUri, { preferEphemeralSession: true });
   if (result.type !== 'success') return null;
 
   const code = Linking.parse(result.url).queryParams?.code;
