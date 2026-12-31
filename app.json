@@ -47,7 +47,7 @@
         "@sentry/react-native/expo",
         {
           "project": "mumblo",
-          "organization": "SENTRY_ORG_PLACEHOLDER",
+          "organization": "unkoco",
           "url": "https://sentry.io/"
         }
       ]
