@@ -1,6 +1,6 @@
 {
   "name": "mumblo",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

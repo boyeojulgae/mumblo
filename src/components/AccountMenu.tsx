@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { ExternalIcon } from '@/components/ExternalIcon';
+import { showPrompt } from '@/components/Prompt';
 import { success, tap } from '@/lib/haptics';
 import type { Account, Client, Relationship } from '@/lib/mastodon';
 import type { Palette } from '@/lib/theme';
@@ -65,7 +66,7 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
       success();
       if (done) Alert.alert(done);
     } catch {
-      Alert.alert('うまくいきませんでした', t('もう一度お試しください。'));
+      Alert.alert(t('うまくいきませんでした'), t('もう一度お試しください。'));
     }
   };
   const confirm = (title: string, message: string, label: string, fn: () => Promise<unknown>) =>
@@ -104,16 +105,13 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
         label: rel?.note ? t('個人的なメモを編集する') : t('個人的なメモを追加する'),
         sub: t('あなただけが見られます'),
         onPress: () =>
-          Alert.prompt(
-            t('個人的なメモ'),
-            t('{v0} さんについてのメモ。あなただけが見られます。', { v0: name }),
-            [
-              { text: t('キャンセル'), style: 'cancel' },
-              { text: t('保存'), onPress: (v?: string) => run(async () => setRel(await client.setNote(account.id, v ?? ''))) },
-            ],
-            'plain-text',
-            rel?.note ?? '',
-          ),
+          showPrompt({
+            title: t('個人的なメモ'),
+            message: t('{v0} さんについてのメモ。あなただけが見られます。', { v0: name }),
+            value: rel?.note ?? '',
+            multiline: true,
+            onOk: (v) => run(async () => setRel(await client.setNote(account.id, v))),
+          }),
       },
     ]);
     groups.push([
@@ -140,15 +138,14 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
         icon: 'report',
         danger: true,
         onPress: () =>
-          Alert.prompt(
-            t('{v0} さんを報告', { v0: name }),
-            t('サーバーの管理者に送られます。') + (domain ? t('{v0} にも転送されます。', { v0: domain }) : '') + t('理由を書いてください。'),
-            [
-              { text: t('キャンセル'), style: 'cancel' },
-              { text: t('報告する'), style: 'destructive', onPress: (v?: string) => run(() => client.report(account.id, v ?? ''), t('報告を送りました')) },
-            ],
-            'plain-text',
-          ),
+          showPrompt({
+            title: t('{v0} さんを報告', { v0: name }),
+            message: t('サーバーの管理者に送られます。') + (domain ? t('{v0} にも転送されます。', { v0: domain }) : '') + t('理由を書いてください。'),
+            okLabel: t('報告する'),
+            danger: true,
+            multiline: true,
+            onOk: (v) => run(() => client.report(account.id, v), t('報告を送りました')),
+          }),
       },
     ];
     if (domain)

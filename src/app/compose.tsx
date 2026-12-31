@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { MediaViewerHost, showMedia } from '@/components/MediaViewer';
+import { PromptHost, showPrompt } from '@/components/Prompt';
 import { QuotedStatus } from '@/components/QuotedStatus';
 import { SheetHost, showSheet, type SheetIcon } from '@/components/Sheet';
 import { failure, select, success, tap } from '@/lib/haptics';
@@ -164,16 +165,13 @@ export default function Compose() {
   const editAlt = (a: Attachment) => {
     // Take the cursor out of the post text first, or what's typed goes there instead of the ALT
     input.current?.blur();
-    Alert.prompt(
-      t('画像の説明(ALT)'),
-      t('目の見えない人や画像が読み込めない人のために、何が写っているかを書きます。'),
-      [
-        { text: t('キャンセル'), style: 'cancel' },
-        { text: t('保存'), onPress: (v?: string) => setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, description: (v ?? '').trim() } : x))) },
-      ],
-      'plain-text',
-      a.description,
-    );
+    showPrompt({
+      title: t('画像の説明(ALT)'),
+      message: t('目の見えない人や画像が読み込めない人のために、何が写っているかを書きます。'),
+      value: a.description,
+      multiline: true,
+      onOk: (v) => setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, description: v.trim() } : x))),
+    });
   };
 
   const togglePoll = () => {
@@ -501,6 +499,7 @@ export default function Compose() {
       )}
       <SheetHost />
       <MediaViewerHost />
+      <PromptHost />
     </View>
   );
 }
