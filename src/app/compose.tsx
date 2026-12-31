@@ -16,7 +16,7 @@ import { failure, select, success, tap } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import { ApiError, type Client, type CustomEmoji, type MediaAttachment, type Status } from '@/lib/mastodon';
 import { statusCache } from '@/lib/nav';
-import { useStore } from '@/lib/store';
+import { IS_TEST_BUILD, useStore } from '@/lib/store';
 
 const LIMIT = 500;
 const MAX_MEDIA = 4;
@@ -94,6 +94,8 @@ function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll'; color: st
     </Svg>
   );
 }
+
+const TEST_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAACfElEQVR4Xu2cXU6DUBSEqXEfrEA357Mv+qqbcwfdiYk3uSFQ4N4zMwdb5nuzpWX4Ooe/EC8vXx+DWefJcraxIAvCcIPcIAw3yA3CcIPcIAw3yA3CcIPcIAw3yA3CcIPcIIxn7OMEft7et7/l9fuTsJooxwjalTJlunC+rGxBXWqWlI9nakoSBHqZUb8twVTGUYxrZ236RGgbpFNTUQ+dsEEJdmaaFKgEZdopiNYoESTKuotivXxBipTt0NdOFkTPF4CbgSmImwyBmIQmiJiJAisPRxArDRdKKo6gB4YgiPJDicCzoYLwBGrAhKigh8eCdoAEge1NA8kJCToDcUHIz5JPOK32htka4ziWt67Xa4us3uWJZAuqm1oof25o6l2eTnzETkJQUGykZ3WosF7fJpY5KOg8WJDyRLGXtZ0x63UFbtAO2Yf5Upb285re5elkC+o6P6w0nk8q8Ij9p530PeIGuUEYwQYlPLlEJ5Y5KOg8WJD3QRjxBsVG+ijCabPPpNsvMpbs3n5UEG9Q8vPKlbW7axuE6zMMmKAA9aqqdzuR6iFkj9iUxpHpVckFGrHYlM0uzcc/bm7V8q3AZT0yX8MwXCj/Pyh2P7yrGgE1sd9vBtoghPZtbl+SDqdB+HPcN9sEegGHq0AThDviQrFDPsyzMuEQk5D3QcRkYbgZyIIoBw4Erh3yiFXoKRtRrJffoIIi6zaiNaoEJTsS2RkG8bVYyR07z25Ep6YgbFDCLkltR96gpSNKmxK8VLJvd4BDl6mmkC1oeYzb7VS+lCnHCJpy7PbvkrGTvmssaAcLsiAMN8gNwnCD3CAMN8gNwnCD3CAMN8gNwnCD3CCMX1/7zpPAgVEYAAAAAElFTkSuQmCC';
 
 // A reply is never more public than the post it answers (as on Mastodon's web)
 const VIS_ORDER: Status['visibility'][] = ['public', 'unlisted', 'private', 'direct'];
@@ -436,6 +438,12 @@ export default function Compose() {
         {quoteId && (quoted ? <QuotedStatus status={quoted} colors={colors} /> : <ActivityIndicator color={colors.accent} />)}
       </ScrollView>
 
+      {/* CI test builds only: the system photo picker can't be driven by the test tool */}
+      {IS_TEST_BUILD && !poll && media.length < MAX_MEDIA && (
+        <Pressable onPress={() => pasteImage(TEST_IMAGE)} style={[styles.pasteBar, { borderTopColor: colors.line }]} accessibilityLabel="Attach test image">
+          <Text style={{ color: colors.accentText, fontSize: 13 }}>Attach test image</Text>
+        </Pressable>
+      )}
       {clipImage && !poll && media.length < MAX_MEDIA && (
         <View style={[styles.pasteBar, { borderTopColor: colors.line }]}>
           <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>{t('コピーした画像があります')}</Text>

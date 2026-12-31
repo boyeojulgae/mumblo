@@ -91,6 +91,7 @@ const StoreContext = createContext<Store | null>(null);
 // Set only when the CI end-to-end test builds the app (never in a release build)
 const TEST_DOMAIN = process.env.EXPO_PUBLIC_TEST_DOMAIN ?? '';
 const TEST_TOKENS = (process.env.EXPO_PUBLIC_TEST_TOKENS ?? '').split(',').filter(Boolean);
+export const IS_TEST_BUILD = TEST_TOKENS.length > 0;
 
 // Unsigned simulator builds can't use the Keychain, so test tokens are also kept in memory
 const testTokenByKey = new Map<string, string>();

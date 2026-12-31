@@ -11,29 +11,18 @@ appId: xyz.pulpunte-chinpun.mumblo
 - tapOn: { text: "Post" }
 - waitForAnimationToEnd
 - inputText: "@${ACCT2_USER} Mumblo e2e image ${RUN}"
-- tapOn: { text: "Add images" }
-- waitForAnimationToEnd
-- takeScreenshot: 40-photo-picker
-# The system photo picker: pick the first photo, then confirm if it asks
-- extendedWaitUntil:
-    visible: "Photos"
-    timeout: 30000
-    optional: true
-# The picker runs outside the app, so tap by position: the first photo, then the ✓ button
-- tapOn: { point: "13%,27%" }
-- waitForAnimationToEnd
-- tapOn: { point: "94%,15%" }
-- waitForAnimationToEnd
+# The system photo picker can't be driven by the test tool (it cut the connection), so attach
+# the built-in test image, which goes through the same upload as a picked photo
+- tapOn: { text: "Attach test image" }
 - extendedWaitUntil:
     visible: "Image description (ALT)"
     timeout: 30000
-    optional: true
 - takeScreenshot: 41-image-attached
-- tapOn: { text: "Image description (ALT)", optional: true }
+- tapOn: { text: "Image description (ALT)" }
 - waitForAnimationToEnd
 - takeScreenshot: 42-alt-prompt
 - inputText: "A test photo"
-- tapOn: { text: "Save", optional: true }
+- tapOn: { text: "Save" }
 - waitForAnimationToEnd
 - tapOn: { text: "Visibility:.*" }
 - tapOn: { text: "(?s)Mentioned only.*" }
@@ -76,7 +65,7 @@ appId: xyz.pulpunte-chinpun.mumblo
 - tapOn: { text: "Notifications" }
 - waitForAnimationToEnd
 - takeScreenshot: 48-notifications
-- tapOn: { text: "(?s).*Mumblo e2e image ${RUN}.*", optional: true }
+- tapOn: { text: "(?s).*Mumblo e2e image ${RUN}.*" }
 - waitForAnimationToEnd
 - takeScreenshot: 49-image-detail
 - tapOn: { text: "A test photo", optional: true }
