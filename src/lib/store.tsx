@@ -13,7 +13,7 @@ import { setHapticsEnabled } from './haptics';
 import { Client, type Feed } from './mastodon';
 import { setCrashReporting } from './crash';
 import { setLanguage, type Language } from './i18n';
-import type { SoundName } from './sounds';
+import { normalizeSound, type SoundName } from './sounds';
 import { nextAccentColor, palette, type Palette } from './theme';
 
 export type SavedAccount = {
@@ -42,6 +42,8 @@ export type Settings = {
   unreadDot: boolean;
   haptics: boolean;
   notifySound: SoundName;
+  customSoundName: string;
+  customColors: string[];
   faceIdLock: boolean;
   language: Language;
   crashReports: boolean;
@@ -62,7 +64,9 @@ export const DEFAULT_SETTINGS: Settings = {
   inAppBanner: true,
   unreadDot: true,
   haptics: true,
-  notifySound: 'pop',
+  notifySound: 'poko',
+  customSoundName: '',
+  customColors: [],
   faceIdLock: false,
   language: 'auto',
   crashReports: true,
@@ -142,7 +146,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const key = list.find((a) => a.key === savedCurrent)?.key ?? list[0]?.key ?? null;
       setAccounts(list);
       setCurrentKey(key);
-      if (savedSettings) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
+      if (savedSettings) {
+        const saved = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) } as Settings;
+        setSettings({ ...saved, notifySound: normalizeSound(saved.notifySound) });
+      }
       if (key) setToken(await readToken(key));
       setReady(true);
     })();

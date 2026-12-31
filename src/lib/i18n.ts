@@ -24,8 +24,10 @@ export function setLanguage(l: Language) {
 export const lang = () => current;
 
 export function t(ja: string, vars?: Record<string, string | number>) {
-  // "word#where" picks a different English word for the same Japanese one
-  let s = current === 'en' ? (EN[ja] ?? ja.split('#')[0]) : ja.split('#')[0];
+  // "word#where" picks a different English word for the same Japanese one.
+  // Only a trailing "#lowercase" tag is taken off, so "#{n}" or "#ハッシュタグ" in a sentence stay.
+  const plain = ja.replace(/#[a-z]+$/, '');
+  let s = current === 'en' ? (EN[ja] ?? plain) : plain;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   return s;
 }

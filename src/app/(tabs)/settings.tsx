@@ -6,11 +6,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ColorPicker } from '@/components/ColorPicker';
 import { ExternalIcon } from '@/components/ExternalIcon';
 import { sendTestError } from '@/lib/crash';
 import { select } from '@/lib/haptics';
 import { authenticate, biometricLabel } from '@/lib/lock';
-import { playSound, SOUNDS } from '@/lib/sounds';
+import { customSoundFile, importCustomSound, playSound, removeCustomSound, SOUNDS } from '@/lib/sounds';
 import { useServerInfo } from '@/lib/server';
 import { useStore, type Settings } from '@/lib/store';
 import { ACCENTS, type Palette } from '@/lib/theme';
@@ -77,6 +78,47 @@ export default function SettingsScreen() {
     biometricLabel().then(setBioLabel);
   }, []);
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => updateSettings({ [k]: v } as Partial<Settings>);
+  const [picking, setPicking] = useState(false);
+  const [hasCustomSound, setHasCustomSound] = useState(() => !!customSoundFile());
+
+  // The 8 preset colours, then colours made with the picker (newest first), and the current one if it's in neither
+  const swatchColors = [...ACCENTS, ...settings.customColors.filter((c) => !ACCENTS.includes(c))];
+  if (current?.color && !swatchColors.includes(current.color)) swatchColors.push(current.color);
+  const pickColor = (hex: string) => {
+    setPicking(false);
+    if (!current) return;
+    select();
+    setAccountColor(current.key, hex);
+    if (!ACCENTS.includes(hex)) updateSettings({ customColors: [hex, ...settings.customColors.filter((c) => c !== hex)].slice(0, 8) });
+  };
+
+  const importSound = async () => {
+    const r = await importCustomSound();
+    if (r.ok) {
+      setHasCustomSound(true);
+      updateSettings({ notifySound: 'custom', customSoundName: r.name });
+      playSound('custom');
+    } else if (r.reason !== 'cancel') {
+      Alert.alert(
+        t('読み込めませんでした'),
+        r.reason === 'too-big' ? t('3MB までのファイルを選んでください。') : r.reason === 'unplayable' ? t('このファイルは再生できませんでした。m4a・mp3・wav・caf などを選んでください。') : t('もう一度試してください。'),
+      );
+    }
+  };
+  const soundMenu = () =>
+    Alert.alert(settings.customSoundName || t('読み込んだ音'), undefined, [
+      { text: t('別のファイルにする'), onPress: importSound },
+      {
+        text: t('削除'),
+        style: 'destructive',
+        onPress: () => {
+          removeCustomSound();
+          setHasCustomSound(false);
+          updateSettings({ customSoundName: '', ...(settings.notifySound === 'custom' ? { notifySound: 'poko' as const } : {}) });
+        },
+      },
+      { text: t('キャンセル'), style: 'cancel' },
+    ]);
   const version = Constants.expoConfig?.version ?? '';
 
   // The hidden game: tap the version seven times
@@ -123,11 +165,15 @@ export default function SettingsScreen() {
         <View style={[styles.row, { borderBottomColor: colors.line }]}>
           <Text style={[styles.rowLabel, { color: colors.text }]}>{t('このアカウントの色')}</Text>
           <View style={styles.swatches}>
-            {ACCENTS.map((c) => (
+            {swatchColors.map((c) => (
               <Pressable key={c} accessibilityLabel={t('色 {v0}', { v0: c })} accessibilityState={{ selected: current?.color === c }} onPress={() => current && (select(), setAccountColor(current.key, c))} style={[styles.swatch, { backgroundColor: c }, current?.color === c && { borderWidth: 3, borderColor: colors.text }]} />
             ))}
+            <Pressable accessibilityRole="button" accessibilityLabel={t('好きな色を作る')} onPress={() => (select(), setPicking(true))} style={[styles.swatch, styles.addSwatch, { borderColor: colors.muted }]}>
+              <Text style={{ color: colors.muted, fontSize: 18, lineHeight: 20, fontWeight: '600' }}>＋</Text>
+            </Pressable>
           </View>
         </View>
+        <ColorPicker visible={picking} initial={current?.color ?? '#0E7C7B'} onClose={() => setPicking(false)} onPick={pickColor} />
         <Segment label={t('文字の大きさ')} value={settings.textSize} options={[['small', t('小')], ['normal', t('標準')], ['large', t('大')]]} onChange={set('textSize')} colors={colors} />
         <Segment label={t('センシティブな画像')} value={settings.sensitiveMedia} options={[['blur', t('ぼかす')], ['show', t('表示する')]]} onChange={set('sensitiveMedia')} colors={colors} />
       </Group>
@@ -150,6 +196,19 @@ export default function SettingsScreen() {
             <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{t('iPhone が消音のときは鳴りません。押すと試しに鳴ります')}</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {hasCustomSound && (
+              <Pressable
+                accessibilityState={{ selected: settings.notifySound === 'custom' }}
+                accessibilityHint={t('長押しで変更・削除')}
+                onPress={() => (select(), set('notifySound')('custom'), playSound('custom'))}
+                onLongPress={soundMenu}
+                style={[styles.soundChip, { maxWidth: 200, borderColor: settings.notifySound === 'custom' ? colors.accent : colors.line, backgroundColor: settings.notifySound === 'custom' ? colors.accentSoft : 'transparent' }]}
+              >
+                <Text numberOfLines={1} style={{ color: settings.notifySound === 'custom' ? colors.accentText : colors.text, fontWeight: settings.notifySound === 'custom' ? '700' : '500', fontSize: 13 }}>
+                  ♪ {(settings.customSoundName || t('読み込んだ音')).replace(/\.[A-Za-z0-9]{1,5}$/, '')}
+                </Text>
+              </Pressable>
+            )}
             {SOUNDS.map((s) => {
               const on = settings.notifySound === s.key;
               return (
@@ -160,6 +219,7 @@ export default function SettingsScreen() {
             })}
           </View>
         </View>
+        <Link label={hasCustomSound ? t('別の音ファイルを読み込む') : t('ファイルから音を読み込む')} value={hasCustomSound ? undefined : t('m4a・mp3・wav など')} onPress={importSound} colors={colors} />
         <Toggle label={t('未読があるとき通知タブに ● を出す')} value={settings.unreadDot} onChange={set('unreadDot')} colors={colors} />
       </Group>
 
@@ -229,5 +289,6 @@ const styles = StyleSheet.create({
   segmentItem: { paddingHorizontal: 10, height: 30, borderRadius: 8, justifyContent: 'center' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', maxWidth: 190 },
   swatch: { width: 26, height: 26, borderRadius: 8 },
+  addSwatch: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   version: { textAlign: 'center', marginTop: 28, fontSize: 12 },
 });

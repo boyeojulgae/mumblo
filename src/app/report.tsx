@@ -58,7 +58,7 @@ export default function Report() {
       const data = (await res.json().catch(() => ({}))) as { number?: number; url?: string; error?: string };
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
       success();
-      Alert.alert(t('送りました'), t('ありがとうございます！ 報告 #{n} として受け付けました。', { n: data.number ?? '' }), [
+      Alert.alert(t('送りました'), data.number ? t('報告ありがとうございます！ #{n} として受け付けました。', { n: data.number }) : t('報告ありがとうございます！'), [
         { text: t('見る'), onPress: () => data.url && WebBrowser.openBrowserAsync(data.url).then(() => router.back()) },
         { text: 'OK', onPress: () => router.back() },
       ]);
