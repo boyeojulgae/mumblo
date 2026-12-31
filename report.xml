@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 Pro Max - iOS 26.4 - 20185151-E8A6-4B57-9FE6-C348195A2EB0" tests="1" failures="0" time="96.748" timestamp="2026-12-31T08:31:07">
+    <testcase id="01-tour" name="01-tour" classname="01-tour" file="/Users/runner/work/mumblo/mumblo/.maestro/01-tour.yaml" time="96.663" timestamp="2026-12-31T08:31:07" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
