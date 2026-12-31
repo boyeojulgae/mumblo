@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inAppBanner: true,
   unreadDot: true,
   haptics: true,
-  notifySound: 'poko',
+  notifySound: 'piko',
   customSoundName: '',
   customColors: [],
   faceIdLock: false,

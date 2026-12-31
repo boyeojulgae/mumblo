@@ -9,8 +9,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 export type SoundName = 'off' | 'poko' | 'piko' | 'pipipi' | 'piroron' | 'don' | 'custom';
 
 export const SOUNDS: { key: SoundName; label: string }[] = [
-  { key: 'poko', label: 'ポコ' },
   { key: 'piko', label: 'ピコ' },
+  { key: 'poko', label: 'ポコ' },
   { key: 'pipipi', label: 'ピピピッ' },
   { key: 'piroron', label: 'ピロロン' },
   { key: 'don', label: 'ドン' },
@@ -26,9 +26,9 @@ const FILES: Record<Exclude<SoundName, 'off' | 'custom'>, number> = {
 };
 
 // Names saved by 0.9.2 and earlier
-const OLD: Record<string, SoundName> = { pop: 'poko', chime: 'piko', bubble: 'pipipi', marimba: 'piroron', sparkle: 'don' };
+const OLD: Record<string, SoundName> = { pop: 'piko', chime: 'poko', bubble: 'pipipi', marimba: 'piroron', sparkle: 'don' };
 export const normalizeSound = (v: string | undefined): SoundName =>
-  v && (v in FILES || v === 'off' || v === 'custom') ? (v as SoundName) : (v && OLD[v]) || 'poko';
+  v && (v in FILES || v === 'off' || v === 'custom') ? (v as SoundName) : (v && OLD[v]) || 'piko';
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_PLAY_MS = 5000; // a long song as a notification sound is cut off after this
@@ -113,7 +113,7 @@ export async function playSound(name: SoundName) {
   if (!p) {
     if (name === 'custom') {
       const f = customSoundFile();
-      if (!f) return playSound('poko');
+      if (!f) return playSound('piko');
       p = createAudioPlayer({ uri: f.uri });
     } else {
       p = createAudioPlayer(FILES[name]);

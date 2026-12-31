@@ -114,7 +114,7 @@ export default function SettingsScreen() {
         onPress: () => {
           removeCustomSound();
           setHasCustomSound(false);
-          updateSettings({ customSoundName: '', ...(settings.notifySound === 'custom' ? { notifySound: 'poko' as const } : {}) });
+          updateSettings({ customSoundName: '', ...(settings.notifySound === 'custom' ? { notifySound: 'piko' as const } : {}) });
         },
       },
       { text: t('キャンセル'), style: 'cancel' },
