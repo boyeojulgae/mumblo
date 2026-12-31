@@ -92,6 +92,6 @@ GitHub Actions の `ui-test.yml` で、シミュレーターのスクリーン�
 - [ ] App Store Connect でアプリを作成(Bundle ID: xyz.pulpunte-chinpun.mumblo)
 - [ ] 署名付きのビルドを作る(EAS Build など)。`EXPO_PUBLIC_STORE_BUILD=1` を付ける
 - [ ] TestFlight で何人かに試してもらう
-- [ ] Sentry のプロジェクト設定で「Prevent Storing of IP Addresses」をオンにする
+- [x] Sentry のプロジェクト設定で「Prevent Storing of IP Addresses」をオンにする(2026-12-31)
 - [ ] スクリーンショットを撮る
 - [ ] バージョンを 1.0.0 にする
