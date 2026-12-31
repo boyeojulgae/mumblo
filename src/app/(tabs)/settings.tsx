@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ColorPicker } from '@/components/ColorPicker';
@@ -19,6 +19,8 @@ import { t } from '@/lib/i18n';
 
 const REPO = 'https://github.com/boyeojulgae/mumblo';
 const KOFI = 'https://ko-fi.com/mumblo';
+// Opened in Safari itself, not the in-app browser: Ko-fi's payment opens in a new window,
+// which the in-app browser blocks, and Safari has the person's saved cards and sign-ins.
 // App Store builds set this: Apple doesn't allow links to outside payments for tips, so the coffee link is left out
 const STORE_BUILD = process.env.EXPO_PUBLIC_STORE_BUILD === '1';
 
@@ -275,7 +277,7 @@ export default function SettingsScreen() {
       <Group title={t('このアプリについて')} colors={colors}>
         <Toggle label={t('クラッシュを自動で報告')} hint={t('アプリが落ちたとき、落ちた場所とアプリ・iOS のバージョン、機種を開発者に送ります。アカウントや投稿の中身は送りません')} value={settings.crashReports} onChange={set('crashReports')} colors={colors} />
         <Link label={t('不具合を報告')} onPress={() => router.push('/report')} colors={colors} />
-        {!STORE_BUILD && <Link label={t('コーヒーをおごる ☕')} onPress={() => WebBrowser.openBrowserAsync(KOFI)} colors={colors} value="Ko-fi" external />}
+        {!STORE_BUILD && <Link label={t('コーヒーをおごる ☕')} onPress={() => Linking.openURL(KOFI).catch(() => WebBrowser.openBrowserAsync(KOFI))} colors={colors} value="Ko-fi" external />}
         <Link label={t('プライバシーポリシー')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/docs/privacy.md`)} colors={colors} external />
         <Link label={t('利用規約')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/docs/terms.md`)} colors={colors} external />
         <Link label={t('ソースコード')} onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" external />
