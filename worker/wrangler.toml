@@ -1,0 +1,11 @@
+# Mumblo report relay. Deployed by .github/workflows/deploy-worker.yml.
+name = "mumblo-report"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Reports per address: 5 a minute
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }

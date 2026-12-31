@@ -32,6 +32,9 @@ jobs:
           # Crash reports go to Sentry; with the auth token the build also uploads what turns
           # crash locations into readable source lines (skipped until that secret exists)
           EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          # The report relay (worker/) that turns in-app reports into GitHub issues
+          EXPO_PUBLIC_REPORT_URL: ${{ secrets.REPORT_URL }}
+          EXPO_PUBLIC_REPORT_KEY: ${{ secrets.REPORT_APP_KEY }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_DISABLE_AUTO_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && 'true' || 'false' }}
         run: |

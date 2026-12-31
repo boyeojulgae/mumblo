@@ -1,0 +1,26 @@
+name: Deploy the report relay (Cloudflare Worker)
+
+# Publishes worker/ to Cloudflare and sets its secrets from this repo's secrets.
+# Run it by hand (Actions > this workflow > Run workflow) after changing worker/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: |
+            GH_ISSUES_TOKEN
+            APP_KEY
+        env:
+          GH_ISSUES_TOKEN: ${{ secrets.REPORT_GITHUB_TOKEN }}
+          APP_KEY: ${{ secrets.REPORT_APP_KEY }}

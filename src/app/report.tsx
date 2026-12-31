@@ -3,16 +3,18 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExternalIcon } from '@/components/ExternalIcon';
-import { select, tap } from '@/lib/haptics';
+import { select, success, tap } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 
 const REPO = 'https://github.com/boyeojulgae/mumblo';
+const REPORT_URL = process.env.EXPO_PUBLIC_REPORT_URL ? `${process.env.EXPO_PUBLIC_REPORT_URL.replace(/\/$/, '')}/report` : '';
+const REPORT_KEY = process.env.EXPO_PUBLIC_REPORT_KEY ?? '';
 type Kind = 'bug' | 'idea';
 
 // Report a bug or send an idea, as an issue on GitHub (a new issue is announced on Discord)
@@ -40,6 +42,31 @@ export default function Report() {
     return parts.join('\n\n') + '\n';
   };
   const subject = () => `${kind === 'bug' ? t('[不具合]') : t('[要望]')} ${title.trim()}`;
+
+  // Without a GitHub account: the app sends it to the report relay (worker/), which files the issue
+  const [sending, setSending] = useState(false);
+  const canSendHere = !!REPORT_URL;
+  const sendHere = async () => {
+    tap();
+    setSending(true);
+    try {
+      const res = await fetch(REPORT_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-mumblo-key': REPORT_KEY },
+        body: JSON.stringify({ kind, title: title.trim(), body: body() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { number?: number; url?: string; error?: string };
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      success();
+      Alert.alert(t('送りました'), t('ありがとうございます！ 報告 #{n} として受け付けました。', { n: data.number ?? '' }), [
+        { text: t('見る'), onPress: () => data.url && WebBrowser.openBrowserAsync(data.url).then(() => router.back()) },
+        { text: 'OK', onPress: () => router.back() },
+      ]);
+    } catch (e) {
+      Alert.alert(t('送れませんでした'), e instanceof Error ? e.message : String(e));
+    }
+    setSending(false);
+  };
 
   const sendGitHub = () => {
     tap();
@@ -97,12 +124,17 @@ export default function Report() {
           {withEnv && env.map((e) => <Text key={e} style={{ color: colors.muted, fontSize: 12 }}>{e}</Text>)}
         </View>
 
-        <Pressable onPress={sendGitHub} disabled={!ok} style={[styles.send, { backgroundColor: colors.accent, opacity: ok ? 1 : 0.45 }]}>
-          <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 16 }}>{t('GitHub で送る')}</Text>
-          <ExternalIcon color={colors.onAccent} size={18} />
+        {canSendHere && (
+          <Pressable onPress={sendHere} disabled={!ok || sending} style={[styles.send, { backgroundColor: colors.accent, opacity: ok && !sending ? 1 : 0.45 }]}>
+            {sending ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 16 }}>{t('送信する')}</Text>}
+          </Pressable>
+        )}
+        <Pressable onPress={sendGitHub} disabled={!ok} style={[styles.send, canSendHere ? { borderWidth: 1.5, borderColor: colors.accent } : { backgroundColor: colors.accent }, { opacity: ok ? 1 : 0.45 }]}>
+          <Text style={{ color: canSendHere ? colors.accentText : colors.onAccent, fontWeight: '700', fontSize: 16 }}>{t('GitHub で送る')}</Text>
+          <ExternalIcon color={canSendHere ? colors.accentText : colors.onAccent} size={18} />
         </Pressable>
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-          {t('boyeojulgae/mumblo の Issue として公開されます(GitHub のアカウントが必要です)。')}
+          {canSendHere ? t('どちらで送っても、boyeojulgae/mumblo の Issue として公開されます。「送信する」は GitHub のアカウントがなくても使えます。') : t('boyeojulgae/mumblo の Issue として公開されます(GitHub のアカウントが必要です)。')}
         </Text>
       </ScrollView>
     </View>

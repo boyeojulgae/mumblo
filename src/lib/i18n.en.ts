@@ -1,5 +1,10 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "ありがとうございます！ 報告 #{n} として受け付けました。": "Thank you! It was filed as report #{n}.",
+  "見る": "View",
+  "送れませんでした": "Couldn’t send",
+  "送信する": "Send",
+  "どちらで送っても、boyeojulgae/mumblo の Issue として公開されます。「送信する」は GitHub のアカウントがなくても使えます。": "Either way it becomes a public issue on boyeojulgae/mumblo. “Send” works without a GitHub account.",
   "スクリーンショットは、開いた GitHub のページで本文に貼り付けられます。": "You can paste screenshots into the issue on the GitHub page that opens.",
   "boyeojulgae/mumblo の Issue として公開されます(GitHub のアカウントが必要です)。": "This becomes a public issue on boyeojulgae/mumblo (you need a GitHub account).",
   "テストのエラーを送りますか？": "Send a test error?",
