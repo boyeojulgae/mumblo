@@ -61,7 +61,38 @@ export type PostOptions = {
   media_ids?: string[];
   sensitive?: boolean;
   poll?: { options: string[]; expires_in: number; multiple: boolean };
+  // ISO time at least 5 minutes ahead: the post is held by the server and goes out then
+  scheduled_at?: string;
+  language?: string;
 };
+
+export type EditOptions = Omit<PostOptions, 'in_reply_to_id' | 'quoted_status_id' | 'visibility' | 'scheduled_at'> & { media_attributes?: { id: string; description: string }[] };
+
+export type ScheduledStatus = {
+  id: string;
+  scheduled_at: string;
+  params: { text: string; spoiler_text?: string | null; visibility?: Status['visibility']; in_reply_to_id?: string | null; poll?: { options: string[] } | null; media_ids?: string[] | null };
+  media_attachments: MediaAttachment[];
+};
+
+export type Translation = { content: string; spoiler_text: string; detected_source_language: string; provider: string };
+
+export type MastoList = { id: string; title: string; replies_policy?: string; exclusive?: boolean };
+
+export type FilterContext = 'home' | 'notifications' | 'public' | 'thread' | 'account';
+export type Filter = {
+  id: string;
+  title: string;
+  context: FilterContext[];
+  expires_at: string | null;
+  filter_action: 'warn' | 'hide' | 'blur';
+  keywords: { id: string; keyword: string; whole_word: boolean }[];
+};
+
+export type FollowedTag = Tag & { following?: boolean };
+
+/** One page of a list that pages with the Link header (bookmarks, favourites, mutes...) */
+export type Page<T> = { items: T[]; next: string | null };
 
 export type Reaction = { name: string; count: number; url?: string; static_url?: string };
 
@@ -94,6 +125,11 @@ export type Status = {
   quote?: { state: string; quoted_status?: Status | null } | null;
   quote_approval?: { automatic: string[]; manual: string[]; current_user: 'automatic' | 'manual' | 'denied' | 'unknown' } | null;
   quotes_count?: number;
+  edited_at?: string | null;
+  // Server-side keyword filters that matched this post (Mastodon 4.0+)
+  filtered?: { filter: { id: string; title: string; filter_action: 'warn' | 'hide' | 'blur' }; keyword_matches?: string[] | null }[];
+  // Set by the app when the post was deleted while on screen
+  _deleted?: boolean;
   // Boyeodon
   reactions?: Reaction[];
   my_reaction?: { name: string; url?: string; static_url?: string } | null;
@@ -148,7 +184,7 @@ export type ServerStats = {
   } | null;
 };
 
-export type Instance = { domain: string; title: string; version: string; configuration?: { urls?: { streaming?: string } } };
+export type Instance = { domain: string; title: string; version: string; configuration?: { urls?: { streaming?: string }; translation?: { enabled: boolean } } };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -219,6 +255,135 @@ export class Client {
       throw new ApiError(res.status, message);
     }
     return (await res.json()) as T;
+  }
+
+  // Like request, but for lists that page with the Link header: returns the next page's path too
+  private async page<T>(path: string): Promise<Page<T>> {
+    const res = await fetch(path.startsWith('https://') ? path : `https://${this.domain}${path}`, {
+      headers: { ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), Accept: 'application/json' },
+    });
+    if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
+    const link = res.headers.get('link') ?? '';
+    const next = link.match(/<([^>]+)>;\s*rel="next"/)?.[1] ?? null;
+    // Only follow links to this server
+    const safeNext = next && next.startsWith(`https://${this.domain}/`) ? next : null;
+    return { items: (await res.json()) as T[], next: safeNext };
+  }
+
+  bookmarks(next?: string | null) {
+    return this.page<Status>(next ?? '/api/v1/bookmarks?limit=30');
+  }
+
+  favourites(next?: string | null) {
+    return this.page<Status>(next ?? '/api/v1/favourites?limit=30');
+  }
+
+  mutes(next?: string | null) {
+    return this.page<Account>(next ?? '/api/v1/mutes?limit=40');
+  }
+
+  blocks(next?: string | null) {
+    return this.page<Account>(next ?? '/api/v1/blocks?limit=40');
+  }
+
+  domainBlocks(next?: string | null) {
+    return this.page<string>(next ?? '/api/v1/domain_blocks?limit=40');
+  }
+
+  followedTags(next?: string | null) {
+    return this.page<FollowedTag>(next ?? '/api/v1/followed_tags?limit=40');
+  }
+
+  tag(name: string) {
+    return this.request<FollowedTag>('GET', `/api/v1/tags/${encodeURIComponent(name)}`);
+  }
+
+  followTag(name: string, on: boolean) {
+    return this.request<FollowedTag>('POST', `/api/v1/tags/${encodeURIComponent(name)}/${on ? 'follow' : 'unfollow'}`);
+  }
+
+  lists() {
+    return this.request<MastoList[]>('GET', '/api/v1/lists');
+  }
+
+  createList(title: string) {
+    return this.request<MastoList>('POST', '/api/v1/lists', { title });
+  }
+
+  deleteList(id: string) {
+    return this.request<unknown>('DELETE', `/api/v1/lists/${id}`);
+  }
+
+  /** The lists of yours that this account is in */
+  accountLists(accountId: string) {
+    return this.request<MastoList[]>('GET', `/api/v1/accounts/${accountId}/lists`);
+  }
+
+  setInList(listId: string, accountId: string, on: boolean) {
+    return this.request<unknown>(on ? 'POST' : 'DELETE', `/api/v1/lists/${listId}/accounts`, { account_ids: [accountId] });
+  }
+
+  listTimeline(id: string, params: { max_id?: string; min_id?: string } = {}) {
+    const q = new URLSearchParams({ limit: '30' });
+    if (params.max_id) q.set('max_id', params.max_id);
+    if (params.min_id) q.set('min_id', params.min_id);
+    return this.request<Status[]>('GET', `/api/v1/timelines/list/${id}?${q}`);
+  }
+
+  scheduledStatuses() {
+    return this.request<ScheduledStatus[]>('GET', '/api/v1/scheduled_statuses?limit=40');
+  }
+
+  cancelScheduled(id: string) {
+    return this.request<unknown>('DELETE', `/api/v1/scheduled_statuses/${id}`);
+  }
+
+  reschedule(id: string, scheduledAt: string) {
+    return this.request<ScheduledStatus>('PUT', `/api/v1/scheduled_statuses/${id}`, { scheduled_at: scheduledAt });
+  }
+
+  filters() {
+    return this.request<Filter[]>('GET', '/api/v2/filters');
+  }
+
+  createFilter(f: { title: string; context: FilterContext[]; filter_action: 'warn' | 'hide'; expires_in?: number; keywords: { keyword: string; whole_word: boolean }[] }) {
+    return this.request<Filter>('POST', '/api/v2/filters', {
+      title: f.title,
+      context: f.context,
+      filter_action: f.filter_action,
+      ...(f.expires_in ? { expires_in: f.expires_in } : {}),
+      keywords_attributes: f.keywords,
+    });
+  }
+
+  deleteFilter(id: string) {
+    return this.request<unknown>('DELETE', `/api/v2/filters/${id}`);
+  }
+
+  deleteStatus(id: string) {
+    return this.request<Status>('DELETE', `/api/v1/statuses/${id}`);
+  }
+
+  /** The text as it was typed (for editing): plain text, not HTML */
+  statusSource(id: string) {
+    return this.request<{ id: string; text: string; spoiler_text: string }>('GET', `/api/v1/statuses/${id}/source`);
+  }
+
+  editStatus(id: string, status: string, options: EditOptions = {}) {
+    return this.request<Status>('PUT', `/api/v1/statuses/${id}`, { status, ...options });
+  }
+
+  translate(id: string, lang: string) {
+    return this.request<Translation>('POST', `/api/v1/statuses/${id}/translate`, { lang });
+  }
+
+  async homeMarker(): Promise<string | null> {
+    const m = await this.request<{ home?: { last_read_id: string } }>('GET', '/api/v1/markers?timeline[]=home');
+    return m.home?.last_read_id ?? null;
+  }
+
+  setHomeMarker(lastReadId: string) {
+    return this.request<unknown>('POST', '/api/v1/markers', { home: { last_read_id: lastReadId } });
   }
 
   verifyCredentials() {
@@ -295,8 +460,8 @@ export class Client {
     return this.request<Relationship>('POST', `/api/v1/accounts/${id}/${on ? 'block' : 'unblock'}`);
   }
 
-  report(accountId: string, comment: string) {
-    return this.request<unknown>('POST', '/api/v1/reports', { account_id: accountId, comment, category: 'other', forward: true });
+  report(accountId: string, comment: string, statusIds?: string[]) {
+    return this.request<unknown>('POST', '/api/v1/reports', { account_id: accountId, comment, category: 'other', forward: true, ...(statusIds?.length ? { status_ids: statusIds } : {}) });
   }
 
   blockDomain(domain: string, on: boolean) {
@@ -354,6 +519,10 @@ export class Client {
 
   post(status: string, options: PostOptions = {}) {
     return this.request<Status>('POST', '/api/v1/statuses', { status, ...options });
+  }
+
+  schedule(status: string, options: PostOptions & { scheduled_at: string }) {
+    return this.request<ScheduledStatus>('POST', '/api/v1/statuses', { status, ...options });
   }
 
   status(id: string) {

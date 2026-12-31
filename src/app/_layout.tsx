@@ -32,6 +32,15 @@ function RootStack() {
           <Stack.Screen name="status/[id]" />
           <Stack.Screen name="report" />
           <Stack.Screen name="notification-requests" />
+          <Stack.Screen name="share" options={{ animation: 'none' }} />
+          <Stack.Screen name="me/bookmarks" />
+          <Stack.Screen name="me/favourites" />
+          <Stack.Screen name="me/lists" />
+          <Stack.Screen name="me/list/[id]" />
+          <Stack.Screen name="me/followed-tags" />
+          <Stack.Screen name="me/scheduled" />
+          <Stack.Screen name="me/filters" />
+          <Stack.Screen name="me/muted" />
           <Stack.Screen name="game" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Screen name="login" options={{ presentation: signedIn ? 'modal' : 'card' }} />

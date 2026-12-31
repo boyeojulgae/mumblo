@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReactionPicker } from '@/components/ReactionPicker';
@@ -9,6 +9,7 @@ import type { Status } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
+import { select } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 
 // Posts with one hashtag, opened from Search
@@ -22,9 +23,26 @@ export default function TagTimeline() {
   const update = useCallback((id: string, fn: (s: Status) => Status) => setStatuses((list) => list?.map((s) => patchStatus(s, id, fn)) ?? null), []);
   const actions = useStatusActions(client, update);
 
+  const [following, setFollowing] = useState<boolean | null>(null);
+
   useEffect(() => {
     if (client && name) client.tagTimeline(name).then(setStatuses).catch(() => setStatuses([]));
+    if (client && name) client.tag(name).then((x) => setFollowing(!!x.following)).catch(() => setFollowing(null));
   }, [client, name]);
+
+  // Following a hashtag brings its posts into the home timeline
+  const toggleFollow = async () => {
+    if (!client || following === null) return;
+    select();
+    const on = !following;
+    setFollowing(on);
+    try {
+      await client.followTag(name, on);
+    } catch (e) {
+      setFollowing(!on);
+      Alert.alert(t('うまくいきませんでした'), e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const loadMore = async () => {
     if (!client || !statuses?.length) return;
@@ -41,7 +59,13 @@ export default function TagTimeline() {
         <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }} numberOfLines={1}>
           #{name}
         </Text>
-        <View style={{ width: 70 }} />
+        <View style={{ width: 70, alignItems: 'flex-end' }}>
+          {following !== null && (
+            <Pressable onPress={toggleFollow} hitSlop={8} accessibilityRole="button" accessibilityState={{ selected: following }} style={[styles.follow, following ? { borderColor: colors.line } : { backgroundColor: colors.accent, borderColor: colors.accent }]}>
+              <Text style={{ color: following ? colors.text : colors.onAccent, fontSize: 12, fontWeight: '700' }}>{following ? t('フォロー中') : t('フォロー')}</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
       {!statuses ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
@@ -75,5 +99,6 @@ export default function TagTimeline() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  follow: { height: 28, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52, borderBottomWidth: StyleSheet.hairlineWidth },
 });

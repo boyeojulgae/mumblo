@@ -1,3 +1,4 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import type { PasteEventPayload } from 'expo-clipboard';
@@ -15,7 +16,9 @@ import { QuotedStatus } from '@/components/QuotedStatus';
 import { SheetHost, showSheet, type SheetIcon } from '@/components/Sheet';
 import { failure, select, success, tap } from '@/lib/haptics';
 import { lang, t } from '@/lib/i18n';
+import { formatWhen } from '@/lib/when';
 import { deleteDraft, draftTitle, loadDrafts, MEDIA_KEEP_MS, saveDraft, type Draft } from '@/lib/drafts';
+import { emitStatusChange } from '@/lib/events';
 import { ApiError, type Client, type CustomEmoji, type MediaAttachment, type Status } from '@/lib/mastodon';
 import { statusCache } from '@/lib/nav';
 import { IS_TEST_BUILD, useStore } from '@/lib/store';
@@ -71,9 +74,9 @@ function useCustomEmojis(client: Client | null) {
   return list;
 }
 
-type Attachment = { key: string; uri: string; media?: MediaAttachment; description: string; uploading: boolean; failed?: boolean };
+type Attachment = { key: string; uri: string; media?: MediaAttachment; description: string; uploading: boolean; failed?: boolean; video?: boolean };
 
-function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll'; color: string }) {
+function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll' | 'clock'; color: string }) {
   const p = { stroke: color, strokeWidth: 1.8, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
@@ -93,6 +96,12 @@ function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll'; color: st
         </>
       )}
       {kind === 'poll' && <Path d="M5 20V10M12 20V4M19 20v-7" {...p} strokeWidth={2.4} />}
+      {kind === 'clock' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...p} />
+          <Path d="M12 7v5l3 2" {...p} />
+        </>
+      )}
     </Svg>
   );
 }
@@ -109,7 +118,7 @@ function stricter(a: Status['visibility'], b?: Status['visibility']) {
 export default function Compose() {
   const insets = useSafeAreaInsets();
   const { client, colors, current, settings } = useStore();
-  const params = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; replyVisibility?: Status['visibility']; direct?: string; quoteId?: string; mention?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; text?: string; replyTo?: string; replyAcct?: string; replyVisibility?: Status['visibility']; direct?: string; quoteId?: string; mention?: string }>();
   const { replyAcct, replyVisibility, direct, mention } = params;
   // Reply and quote targets come from the screen that opened this one, or from a draft
   const [replyTo, setReplyTo] = useState(params.replyTo);
@@ -117,7 +126,12 @@ export default function Compose() {
   // replyAcct can hold several people (everyone in the conversation), separated by spaces
   const to = (replyAcct ?? mention ?? '').split(' ').filter(Boolean);
   const startText = to.length ? to.map((a) => `@${a}`).join(' ') + ' ' : '';
-  const [text, setText] = useState(startText);
+  // Text handed over by mumblo://share counts as something written, so cancelling asks to keep it
+  const [text, setText] = useState(startText + (params.text ?? ''));
+  const editId = params.editId;
+  const [editLoaded, setEditLoaded] = useState(!editId);
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
+  const [pickingTime, setPickingTime] = useState<Date | null>(null);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [showDrafts, setShowDrafts] = useState(false);
@@ -139,8 +153,28 @@ export default function Compose() {
   }, [quoteId, client]);
 
   useEffect(() => {
-    if (current) loadDrafts(current.key).then(setDrafts);
-  }, [current]);
+    if (current && !editId) loadDrafts(current.key).then(setDrafts);
+  }, [current, editId]);
+
+  // Editing a post: start from what was typed (the source), with its images and poll
+  useEffect(() => {
+    if (!editId || !client) return;
+    (async () => {
+      try {
+        const [src, st] = await Promise.all([client.statusSource(editId), statusCache.get(editId) ? Promise.resolve(statusCache.get(editId)!) : client.status(editId)]);
+        const s = st.reblog ?? st;
+        setText(src.text);
+        selection.current = { start: src.text.length, end: src.text.length };
+        setCw(src.spoiler_text ? src.spoiler_text : null);
+        setVisibility(s.visibility);
+        setMedia(s.media_attachments.map((m) => ({ key: m.id, uri: m.preview_url ?? m.url, media: m, description: m.description ?? '', uploading: false, video: m.type === 'video' })));
+        if (s.poll) setPoll({ options: s.poll.options.map((o) => o.title), expiresIn: 86400, multiple: s.poll.multiple });
+        setEditLoaded(true);
+      } catch (e) {
+        Alert.alert(t('投稿を読み込めませんでした'), e instanceof Error ? e.message : String(e), [{ text: 'OK', onPress: () => router.back() }]);
+      }
+    })();
+  }, [editId, client]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The emoji panel takes the keyboard's place; the keyboard coming back closes it
   useEffect(() => {
@@ -150,13 +184,15 @@ export default function Compose() {
   const left = LIMIT - text.length - (cw?.length ?? 0);
   const pollOk = !poll || poll.options.filter((o) => o.trim()).length >= 2;
   const uploading = media.some((m) => m.uploading);
-  const canSend = !busy && !uploading && (!!text.trim() || media.length > 0) && left >= 0 && pollOk && !media.some((m) => m.failed);
+  const canSend = editLoaded && !busy && !uploading && (!!text.trim() || media.length > 0) && left >= 0 && pollOk && !media.some((m) => m.failed);
 
   const upload = async (a: Attachment, asset: ImagePicker.ImagePickerAsset) => {
     if (!client) return;
     try {
-      const m = await client.uploadMedia({ uri: asset.uri, name: asset.fileName ?? 'image.jpg', type: asset.mimeType ?? 'image/jpeg' });
-      setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, media: m, uploading: false } : x)));
+      const video = asset.type === 'video';
+      const m = await client.uploadMedia({ uri: asset.uri, name: asset.fileName ?? (video ? 'video.mp4' : 'image.jpg'), type: asset.mimeType ?? (video ? 'video/mp4' : 'image/jpeg') });
+      // Show the server's still frame for a video (the phone's file can't be drawn as a picture)
+      setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, media: m, uploading: false, uri: video && m.preview_url ? m.preview_url : x.uri } : x)));
     } catch (e) {
       setMedia((list) => list.map((x) => (x.key === a.key ? { ...x, uploading: false, failed: true } : x)));
       Alert.alert(t('画像をアップロードできませんでした'), e instanceof Error ? e.message : String(e));
@@ -166,11 +202,16 @@ export default function Compose() {
   const pickImages = async () => {
     tap();
     if (poll) return Alert.alert(t('アンケートと画像は一緒に付けられません'));
+    if (media.some((m) => m.video)) return Alert.alert(t('動画は1本だけ付けられます'), t('動画と画像は一緒に付けられません。'));
     const room = MAX_MEDIA - media.length;
     if (room <= 0) return Alert.alert(t('画像は4枚までです'));
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, quality: 0.9, exif: false });
+    // Videos only when nothing is attached yet (Mastodon takes up to 4 images, or 1 video)
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: media.length ? ['images'] : ['images', 'videos'], allowsMultipleSelection: true, selectionLimit: room, quality: 0.9, exif: false, videoMaxDuration: 600 });
     if (res.canceled) return;
-    const added = res.assets.slice(0, room).map((asset, i) => ({ asset, a: { key: `${Date.now()}-${i}`, uri: asset.uri, description: '', uploading: true } as Attachment }));
+    const videos = res.assets.filter((x) => x.type === 'video');
+    if (videos.length && res.assets.length > 1) Alert.alert(t('動画は1本だけ付けられます'), t('動画と画像は一緒に付けられないので、動画だけを付けました。'));
+    const chosen = videos.length ? [videos[0]] : res.assets.slice(0, room);
+    const added = chosen.map((asset, i) => ({ asset, a: { key: `${Date.now()}-${i}`, uri: asset.uri, description: '', uploading: true, video: asset.type === 'video' } as Attachment }));
     setMedia((list) => [...list, ...added.map((x) => x.a)]);
     added.forEach(({ asset, a }) => upload(a, asset));
   };
@@ -235,6 +276,29 @@ export default function Compose() {
         media_ids: media.length ? media.map((m) => m.media!.id) : undefined,
         poll: poll ? { options: poll.options.map((o) => o.trim()).filter(Boolean), expires_in: poll.expiresIn, multiple: poll.multiple } : undefined,
       };
+      if (editId) {
+        const { visibility: _v, in_reply_to_id: _r, quoted_status_id: _q, ...rest } = options;
+        const edited = await client.editStatus(editId, text, {
+          ...rest,
+          spoiler_text: cw ?? '',
+          media_attributes: media.filter((m) => m.media).map((m) => ({ id: m.media!.id, description: m.description })),
+        });
+        success();
+        emitStatusChange({ kind: 'edited', status: edited });
+        router.back();
+        return;
+      }
+      if (scheduledAt) {
+        if (scheduledAt.getTime() < Date.now() + 5 * 60 * 1000) {
+          Alert.alert(t('予約は5分以上先にしてください'));
+          return;
+        }
+        await client.schedule(text, { ...options, scheduled_at: scheduledAt.toISOString() });
+        success();
+        if (draftId && current) await deleteDraft(current.key, draftId).catch(() => {});
+        Alert.alert(t('予約しました'), t('{time} に投稿されます。予約は「設定 → 予約した投稿」で確認・取り消しできます。', { time: formatWhen(scheduledAt) }), [{ text: 'OK', onPress: () => router.back() }]);
+        return;
+      }
       // The server may still be processing an image; wait a little and try again
       for (let tries = 0; ; tries++) {
         try {
@@ -274,6 +338,13 @@ export default function Compose() {
   };
 
   const cancel = () => {
+    if (editId) {
+      if (!editLoaded) return router.back();
+      return Alert.alert(t('編集をやめますか？'), t('変更した内容は保存されません。'), [
+        { text: t('編集を続ける'), style: 'cancel' },
+        { text: t('やめる'), style: 'destructive', onPress: () => router.back() },
+      ]);
+    }
     if (!hasContent || busy) return router.back();
     input.current?.blur();
     Alert.alert(t('この下書きを保存しますか？'), t('「保存しない」を選ぶと、書いた内容は消えます。'), [
@@ -428,7 +499,7 @@ export default function Compose() {
         <Pressable onPress={cancel} hitSlop={8} style={{ width: 90 }}>
           <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('キャンセル')}</Text>
         </Pressable>
-        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{t(replyTo ? t('返信') : quoteId ? t('引用') : t('新しい投稿'))}</Text>
+        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{editId ? t('投稿を編集') : replyTo ? t('返信') : quoteId ? t('引用') : t('新しい投稿')}</Text>
         <View style={{ width: 90, alignItems: 'flex-end' }}>
           {drafts.length > 0 && (
             <Pressable onPress={() => (tap(), Keyboard.dismiss(), setShowDrafts(true))} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('下書き {n}件', { n: drafts.length })}>
@@ -439,6 +510,44 @@ export default function Compose() {
           )}
         </View>
       </View>
+
+      <Modal visible={!!pickingTime} transparent animationType="fade" onRequestClose={() => setPickingTime(null)}>
+        <Pressable style={styles.timeBackdrop} onPress={() => setPickingTime(null)}>
+          <Pressable style={[styles.timeBox, { backgroundColor: colors.raised }]} onPress={() => {}}>
+            <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700' }}>{t('予約投稿')}</Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>{t('5分以上先の日時を選んでください。サーバーが預かって、その時刻に投稿します。')}</Text>
+            {pickingTime && (
+              <DateTimePicker
+                value={pickingTime}
+                mode="datetime"
+                display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                minimumDate={new Date(Date.now() + 5 * 60 * 1000)}
+                maximumDate={new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)}
+                minuteInterval={5}
+                accentColor={colors.accent}
+                themeVariant={colors.dark ? 'dark' : 'light'}
+                onChange={(_, d) => d && setPickingTime(d)}
+              />
+            )}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Pressable onPress={() => setPickingTime(null)} style={[styles.timeBtn, { backgroundColor: colors.chip }]}>
+                <Text style={{ color: colors.text, fontWeight: '600' }}>{t('キャンセル')}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (pickingTime && pickingTime.getTime() < Date.now() + 5 * 60 * 1000) return Alert.alert(t('予約は5分以上先にしてください'));
+                  select();
+                  setScheduledAt(pickingTime);
+                  setPickingTime(null);
+                }}
+                style={[styles.timeBtn, { backgroundColor: colors.accent }]}
+              >
+                <Text style={{ color: colors.onAccent, fontWeight: '700' }}>{t('この日時にする')}</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={showDrafts} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowDrafts(false)}>
         <View style={[styles.root, { backgroundColor: colors.bg }]}>
@@ -476,6 +585,16 @@ export default function Compose() {
             <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>@{current.acct}</Text>
           </View>
         )}
+        {scheduledAt && (
+          <View style={[styles.scheduled, { backgroundColor: colors.accentSoft }]}>
+            <Pressable onPress={() => setPickingTime(scheduledAt)} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint={t('押すと日時を変えられます')}>
+              <Text style={{ color: colors.accentText, fontSize: 13, fontWeight: '700' }}>⏰ {t('{time} に投稿します', { time: formatWhen(scheduledAt) })}</Text>
+            </Pressable>
+            <Pressable onPress={() => (tap(), setScheduledAt(null))} hitSlop={8} accessibilityLabel={t('予約をやめる')}>
+              <Text style={{ color: colors.accentText, fontSize: 15, fontWeight: '700' }}>✕</Text>
+            </Pressable>
+          </View>
+        )}
         {cw !== null && (
           <TextInput value={cw} onChangeText={setCw} placeholder={t('注意書き(CW)')} placeholderTextColor={colors.muted} textContentType="none" autoComplete="off" style={[styles.cw, { color: colors.text, borderColor: colors.line }]} />
         )}
@@ -500,9 +619,14 @@ export default function Compose() {
           <View style={styles.mediaRow}>
             {media.map((m) => (
               <View key={m.key} style={[styles.thumb, { backgroundColor: colors.surface }]}>
-                <Pressable onPress={() => showMedia(media.map((x) => ({ id: x.key, type: 'image', url: x.uri, preview_url: null, description: x.description || null })), media.indexOf(m))} style={StyleSheet.absoluteFill} accessibilityLabel={t('画像を大きく見る')}>
-                  <Image source={m.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <Pressable onPress={() => showMedia(media.map((x) => (x.video && x.media ? x.media : { id: x.key, type: 'image' as const, url: x.uri, preview_url: null, description: x.description || null })), media.indexOf(m))} style={StyleSheet.absoluteFill} accessibilityLabel={t('画像を大きく見る')}>
+                  {m.video && m.uploading ? null : <Image source={m.uri} style={StyleSheet.absoluteFill} contentFit="cover" />}
                 </Pressable>
+                {m.video && (
+                  <View pointerEvents="none" style={styles.videoBadge}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>▶ {t('動画')}</Text>
+                  </View>
+                )}
                 {m.uploading && (
                   <View style={[StyleSheet.absoluteFill, styles.thumbCover]}>
                     <ActivityIndicator color="#fff" />
@@ -598,7 +722,12 @@ export default function Compose() {
         <Pressable onPress={togglePoll} hitSlop={6} style={[styles.tool, poll && { backgroundColor: colors.accentSoft }]} accessibilityLabel={t('アンケート')}>
           <ToolIcon kind="poll" color={poll ? colors.accentText : colors.text} />
         </Pressable>
-        <Pressable onPress={chooseVisibility} style={[styles.chip, { borderColor: colors.line }]} accessibilityLabel={`${t('公開範囲')}: ${t(VISIBILITY_LABEL[visibility])}`}>
+        {!editId && (
+          <Pressable onPress={() => (tap(), Keyboard.dismiss(), setPickingTime(scheduledAt ?? new Date(Date.now() + 60 * 60 * 1000)))} hitSlop={6} style={[styles.tool, scheduledAt && { backgroundColor: colors.accentSoft }]} accessibilityLabel={t('予約投稿')}>
+            <ToolIcon kind="clock" color={scheduledAt ? colors.accentText : colors.text} />
+          </Pressable>
+        )}
+        <Pressable onPress={editId ? undefined : chooseVisibility} disabled={!!editId} style={[styles.chip, { borderColor: colors.line, opacity: editId ? 0.5 : 1 }]} accessibilityLabel={`${t('公開範囲')}: ${t(VISIBILITY_LABEL[visibility])}`}>
           <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{t(VISIBILITY_LABEL[visibility])}</Text>
         </Pressable>
         <Pressable onPress={() => setCw((c) => (c === null ? '' : null))} style={[styles.chip, { borderColor: cw !== null ? colors.accentLine : colors.line, backgroundColor: cw !== null ? colors.accentSoft : 'transparent' }]}>
@@ -606,7 +735,7 @@ export default function Compose() {
         </Pressable>
         <Text style={[styles.count, { color: left < 0 ? colors.warn : colors.muted }]}>{left}</Text>
         <Pressable onPress={send} disabled={!canSend} style={[styles.send, { backgroundColor: colors.accent, opacity: canSend ? 1 : 0.5 }]}>
-          {busy || uploading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>{t('投稿#send')}</Text>}
+          {busy || uploading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontWeight: '700', fontSize: 15 }}>{editId ? t('保存') : scheduledAt ? t('予約') : t('投稿#send')}</Text>}
         </Pressable>
       </View>
 
@@ -664,6 +793,11 @@ const styles = StyleSheet.create({
   panel: { paddingTop: 10 },
   emojiSearch: { marginHorizontal: 12, height: 38, borderRadius: 12, paddingHorizontal: 12, fontSize: 15 },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingTop: 8 },
+  scheduled: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
+  timeBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 16 },
+  timeBox: { borderRadius: 22, padding: 18, gap: 10 },
+  timeBtn: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  videoBadge: { position: 'absolute', left: 5, top: 5, paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.65)' },
   draft: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent' },
   draftDelete: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   emojiCell: { width: '12.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },

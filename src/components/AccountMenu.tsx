@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { ExternalIcon } from '@/components/ExternalIcon';
+import { showSheet } from '@/components/Sheet';
 import { showPrompt } from '@/components/Prompt';
 import { success, tap } from '@/lib/haptics';
 import type { Account, Client, Relationship } from '@/lib/mastodon';
@@ -90,6 +91,30 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
     if (Platform.OS !== 'ios') setTimeout(runPending, 300);
   };
 
+  // Which of my lists this person is in; tap a list to put them in or take them out
+  const listMenu = async () => {
+    try {
+      const [all, mine] = await Promise.all([client.lists(), client.accountLists(account.id)]);
+      if (all.length === 0)
+        return Alert.alert(t('リストがありません'), t('設定 → リスト から作れます。'), [
+          { text: t('閉じる'), style: 'cancel' },
+          { text: t('リストを作る'), onPress: () => router.push('/me/lists') },
+        ]);
+      const inList = new Set(mine.map((l) => l.id));
+      showSheet({
+        title: t('{v0} さんを入れるリスト', { v0: name }),
+        items: all.map((l) => ({
+          label: l.title,
+          icon: inList.has(l.id) ? ('check' as const) : undefined,
+          selected: inList.has(l.id),
+          onPress: () => run(() => client.setInList(l.id, account.id, !inList.has(l.id)), inList.has(l.id) ? t('「{v0}」から外しました', { v0: l.title }) : t('「{v0}」に入れました', { v0: l.title })),
+        })),
+      });
+    } catch {
+      Alert.alert(t('うまくいきませんでした'), t('もう一度お試しください。'));
+    }
+  };
+
   type Item = { label: string; sub?: string; icon?: 'share' | 'link' | 'block' | 'report' | 'external'; danger?: boolean; onPress: () => void };
   const groups: Item[][] = [
     [
@@ -99,7 +124,10 @@ export function AccountMenu({ visible, onClose, account, rel, setRel, client, is
     ],
   ];
   if (!isMe) {
-    groups.push([{ label: t('メッセージ'), onPress: () => router.push({ pathname: '/compose', params: { replyAcct: account.acct, direct: '1' } }) }]);
+    groups.push([
+      { label: t('メッセージ'), onPress: () => router.push({ pathname: '/compose', params: { replyAcct: account.acct, direct: '1' } }) },
+      { label: t('リストに追加・外す…'), sub: rel?.following ? undefined : t('フォローしている人だけ入れられます'), onPress: () => listMenu() },
+    ]);
     groups.push([
       {
         label: rel?.note ? t('個人的なメモを編集する') : t('個人的なメモを追加する'),

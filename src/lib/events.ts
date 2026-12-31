@@ -13,3 +13,18 @@ export function onTabReselect(tab: string, fn: Listener) {
 export function emitTabReselect(tab: string) {
   listeners.get(tab)?.forEach((fn) => fn());
 }
+
+// A post was edited or deleted here: every list showing it updates
+type StatusListener = (e: { kind: 'edited'; status: import('./mastodon').Status } | { kind: 'deleted'; id: string }) => void;
+const statusListeners = new Set<StatusListener>();
+
+export function onStatusChange(fn: StatusListener) {
+  statusListeners.add(fn);
+  return () => {
+    statusListeners.delete(fn);
+  };
+}
+
+export function emitStatusChange(e: Parameters<StatusListener>[0]) {
+  statusListeners.forEach((fn) => fn(e));
+}

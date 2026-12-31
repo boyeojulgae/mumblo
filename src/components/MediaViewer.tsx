@@ -2,6 +2,7 @@
 // double-tap to zoom, swipe down to close, tap to hide the buttons.
 
 import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +14,25 @@ import type { MediaAttachment } from '@/lib/mastodon';
 type Show = { media: MediaAttachment[]; index: number };
 const hosts: ((s: Show) => void)[] = [];
 export const showMedia = (media: MediaAttachment[], index: number) => hosts[hosts.length - 1]?.({ media, index });
+
+// Videos play with the system controls; GIFs (which Mastodon turns into short videos) loop silently.
+// Only the page on screen plays.
+function VideoPage({ m, width, height, active, onTap }: { m: MediaAttachment; width: number; height: number; active: boolean; onTap: () => void }) {
+  const gif = m.type === 'gifv';
+  const player = useVideoPlayer(m.url ?? m.remote_url ?? '', (p) => {
+    p.loop = gif;
+    p.muted = gif;
+  });
+  useEffect(() => {
+    if (active) player.play();
+    else player.pause();
+  }, [active, player]);
+  return (
+    <Pressable onPress={gif ? onTap : undefined} style={{ width, height, justifyContent: 'center' }}>
+      <VideoView player={player} style={{ width, height }} contentFit="contain" nativeControls={!gif} allowsPictureInPicture={false} accessibilityLabel={m.description ?? t('動画')} />
+    </Pressable>
+  );
+}
 
 function Page({ m, width, height, onTap, onClose, onDrag }: { m: MediaAttachment; width: number; height: number; onTap: () => void; onClose: () => void; onDrag: (dy: number) => void }) {
   const ref = useRef<ScrollViewInstance>(null);
@@ -111,12 +131,19 @@ export function MediaViewerHost() {
           data={shown.media}
           horizontal
           pagingEnabled
+          extraData={index}
           initialScrollIndex={shown.index}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           keyExtractor={(x) => x.id}
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-          renderItem={({ item }) => <Page m={item} width={width} height={height} onTap={() => setChrome((c) => !c)} onClose={close} onDrag={onDrag} />}
+          renderItem={({ item, index: i }) =>
+            item.type === 'video' || item.type === 'gifv' ? (
+              <VideoPage m={item} width={width} height={height} active={i === index} onTap={() => setChrome((c) => !c)} />
+            ) : (
+              <Page m={item} width={width} height={height} onTap={() => setChrome((c) => !c)} onClose={close} onDrag={onDrag} />
+            )
+          }
         />
       )}
       {chrome && (

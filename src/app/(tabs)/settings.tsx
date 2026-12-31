@@ -18,6 +18,9 @@ import { ACCENTS, type Palette } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 
 const REPO = 'https://github.com/boyeojulgae/mumblo';
+const KOFI = 'https://ko-fi.com/mumblo';
+// App Store builds set this: Apple doesn't allow links to outside payments for tips, so the coffee link is left out
+const STORE_BUILD = process.env.EXPO_PUBLIC_STORE_BUILD === '1';
 
 function Group({ title, children, colors, note }: { title: string; children: ReactNode; colors: Palette; note?: string }) {
   return (
@@ -149,6 +152,16 @@ export default function SettingsScreen() {
         </Pressable>
       )}
 
+      <Group title={t('マイページ')} colors={colors}>
+        <Link label={t('ブックマーク')} onPress={() => router.push('/me/bookmarks')} colors={colors} />
+        <Link label={t('お気に入り')} onPress={() => router.push('/me/favourites')} colors={colors} />
+        <Link label={t('リスト')} onPress={() => router.push('/me/lists')} colors={colors} />
+        <Link label={t('フォロー中のハッシュタグ')} onPress={() => router.push('/me/followed-tags')} colors={colors} />
+        <Link label={t('予約した投稿')} onPress={() => router.push('/me/scheduled')} colors={colors} />
+        <Link label={t('ワードミュート')} onPress={() => router.push('/me/filters')} colors={colors} />
+        <Link label={t('ミュートとブロック')} onPress={() => router.push('/me/muted')} colors={colors} />
+      </Group>
+
       <Group title={t('言語')} colors={colors}>
         <Segment label="言語 / Language" value={settings.language} options={[['auto', t('自動')], ['ja', '日本語'], ['en', 'English']]} onChange={set('language')} colors={colors} />
       </Group>
@@ -180,6 +193,7 @@ export default function SettingsScreen() {
 
       <Group title={t('タイムライン')} colors={colors}>
         <Toggle label={t('自動で更新')} hint={t('新しい投稿が流れてきます。読んでいる途中は「新しい投稿」で知らせます')} value={settings.autoRefresh} onChange={set('autoRefresh')} colors={colors} />
+        <Toggle label={t('読んだ位置をほかの端末と合わせる')} hint={t('ホームでどこまで読んだかをサーバーに保存し、Web 版やほかのアプリと同じ場所から読めるようにします')} value={settings.syncReadPosition} onChange={set('syncReadPosition')} colors={colors} />
         <Toggle label={t('ブーストを表示')} value={settings.showBoosts} onChange={set('showBoosts')} colors={colors} />
         <Toggle label={t('Misskey のリアクションを表示')} hint={t('絵文字ごとの数を投稿の下に出します')} value={settings.showReactions} onChange={set('showReactions')} colors={colors} />
       </Group>
@@ -261,6 +275,9 @@ export default function SettingsScreen() {
       <Group title={t('このアプリについて')} colors={colors}>
         <Toggle label={t('クラッシュを自動で報告')} hint={t('アプリが落ちたとき、落ちた場所とアプリ・iOS のバージョン、機種を開発者に送ります。アカウントや投稿の中身は送りません')} value={settings.crashReports} onChange={set('crashReports')} colors={colors} />
         <Link label={t('不具合を報告')} onPress={() => router.push('/report')} colors={colors} />
+        {!STORE_BUILD && <Link label={t('コーヒーをおごる ☕')} onPress={() => WebBrowser.openBrowserAsync(KOFI)} colors={colors} value="Ko-fi" external />}
+        <Link label={t('プライバシーポリシー')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/docs/privacy.md`)} colors={colors} external />
+        <Link label={t('利用規約')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/docs/terms.md`)} colors={colors} external />
         <Link label={t('ソースコード')} onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" external />
         <Link label={t('ライセンス')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" external />
       </Group>

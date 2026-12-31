@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mumblo",
     "slug": "mumblo",
-    "version": "0.9.5",
+    "version": "0.10.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -62,7 +62,9 @@
             "backgroundColor": "#0C101A"
           }
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-video"
     ],
     "scheme": "mumblo",
     "experiments": {

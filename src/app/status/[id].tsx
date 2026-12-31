@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReactionPicker } from '@/components/ReactionPicker';
-import { StatusCard } from '@/components/StatusCard';
+import { setOpenOnDetail, StatusCard } from '@/components/StatusCard';
 import { t } from '@/lib/i18n';
 import type { Status } from '@/lib/mastodon';
 import { statusCache } from '@/lib/nav';
@@ -34,6 +34,12 @@ export default function StatusDetail() {
     setDescendants((l) => l.map((s) => patchStatus(s, sid, fn)));
   }, []);
   const actions = useStatusActions(client, update);
+
+  // Deleting this post from its own menu closes the screen
+  useEffect(() => {
+    setOpenOnDetail(id ?? null);
+    return () => setOpenOnDetail(null);
+  }, [id]);
 
   // Reload when coming back to this screen (after replying, say), so new replies show up
   const [visits, setVisits] = useState(0);

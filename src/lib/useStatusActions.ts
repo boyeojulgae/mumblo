@@ -1,10 +1,11 @@
 // Favourite, boost, bookmark and react, updating the post on screen first
 // and putting it back if the server says no.
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Alert } from 'react-native';
 
 import { rememberReaction } from '@/components/ReactionPicker';
+import { onStatusChange } from './events';
 import { tap } from './haptics';
 import { t } from './i18n';
 import type { Client, Status } from './mastodon';
@@ -19,6 +20,16 @@ export function patchStatus(s: Status, id: string, fn: (s: Status) => Status): S
 }
 
 export function useStatusActions(client: Client | null, update: Update) {
+  // Edits and deletes made anywhere show up in this list too
+  useEffect(
+    () =>
+      onStatusChange((e) => {
+        if (e.kind === 'edited') update(e.status.id, (old) => ({ ...e.status, favourited: old.favourited, reblogged: old.reblogged, bookmarked: old.bookmarked }));
+        else update(e.id, (old) => ({ ...old, _deleted: true }));
+      }),
+    [update],
+  );
+
   const run = useCallback(
     async (target: Status, optimistic: (s: Status) => Status, call: () => Promise<Status>) => {
       if (!client) return;
@@ -30,7 +41,7 @@ export function useStatusActions(client: Client | null, update: Update) {
         update(target.id, () => fresh);
       } catch (e) {
         update(target.id, () => before);
-        Alert.alert('うまくいきませんでした', e instanceof Error ? e.message : String(e));
+        Alert.alert(t('うまくいきませんでした'), e instanceof Error ? e.message : String(e));
       }
     },
     [client, update],

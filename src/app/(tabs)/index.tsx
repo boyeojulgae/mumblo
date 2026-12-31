@@ -19,6 +19,15 @@ import { useStream, useStreamEvents, type StreamName } from '@/lib/stream';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
 import { t } from '@/lib/i18n';
 
+// The id just after this one, so that max_id (which leaves its own id out) still includes it
+function idAfter(id: string) {
+  try {
+    return (BigInt(id) + BigInt(1)).toString();
+  } catch {
+    return id;
+  }
+}
+
 const FEEDS: { key: Feed; label: string }[] = [
   { key: 'home', label: 'ホーム' },
   { key: 'local', label: 'ローカル' },
@@ -116,9 +125,28 @@ export default function Home() {
     }
   });
 
+  // Read position (home only): start where you left off, here or in another app,
+  // with anything newer waiting behind the "new posts" pill
+  const syncing = feed === 'home' && settings.syncReadPosition;
+  const savedMarker = useRef<string | null>(null);
+  const restored = useRef(false);
+
   const load = useCallback(async () => {
     if (!client) return;
     try {
+      if (syncing && !restored.current) {
+        restored.current = true;
+        const marker = await client.homeMarker().catch(() => null);
+        savedMarker.current = marker;
+        if (marker) {
+          const [older, newer] = await Promise.all([client.timeline(feed, { max_id: idAfter(marker) }), client.timeline(feed, { min_id: marker, limit: 40 })]);
+          if (older.length) {
+            setStatuses(older);
+            setPending([...newer].sort((a, b) => compareIds(b.id, a.id)));
+            return;
+          }
+        }
+      }
       const list = await client.timeline(feed);
       setStatuses(list);
       setPending([]);
@@ -126,7 +154,11 @@ export default function Home() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [client, feed]);
+  }, [client, feed, syncing]);
+
+  useEffect(() => {
+    restored.current = false;
+  }, [current?.key]);
 
   useEffect(() => {
     setLoading(true);
@@ -187,6 +219,23 @@ export default function Home() {
 
   useEffect(() => onTabReselect('index', () => (pending.length ? showPending() : listRef.current?.scrollToOffset({ offset: 0, animated: true }))), [pending, showPending]);
 
+  // Remember the newest post that has been on screen, a few seconds after scrolling stops
+  const markerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onViewable = useRef(({ viewableItems }: { viewableItems: { item: Status }[] }) => {
+    const top = viewableItems[0]?.item;
+    if (!top || !syncingRef.current || !clientRef.current) return;
+    if (savedMarker.current && compareIds(top.id, savedMarker.current) <= 0) return;
+    if (markerTimer.current) clearTimeout(markerTimer.current);
+    markerTimer.current = setTimeout(() => {
+      savedMarker.current = top.id;
+      clientRef.current?.setHomeMarker(top.id).catch(() => {});
+    }, 3000);
+  }).current;
+  const syncingRef = useRef(syncing);
+  syncingRef.current = syncing;
+  const clientRef = useRef(client);
+  clientRef.current = client;
+
   const loadMore = async () => {
     if (!client || loadingMore || statuses.length === 0) return;
     setLoadingMore(true);
@@ -221,6 +270,8 @@ export default function Home() {
             keyExtractor={(s) => s.id}
             renderItem={({ item }) => <StatusCard status={item} colors={colors} onFavourite={actions.favourite} onBoost={actions.boost} onBookmark={actions.bookmark} onLongPress={setPicking} />}
             onScroll={(e) => (atTop.current = e.nativeEvent.contentOffset.y < 40)}
+            onViewableItemsChanged={onViewable}
+            viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 800 }}
             scrollEventThrottle={100}
             onEndReached={loadMore}
             onEndReachedThreshold={0.6}

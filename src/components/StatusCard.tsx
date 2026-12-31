@@ -1,16 +1,19 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { memo, useState } from 'react';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { showMedia } from '@/components/MediaViewer';
 import { PollView } from '@/components/PollView';
+import { showPrompt } from '@/components/Prompt';
 import { showSheet } from '@/components/Sheet';
 import { EmojiText, RichText } from '@/components/RichText';
-import { select } from '@/lib/haptics';
-import { t } from '@/lib/i18n';
-import { relativeTime, type Reaction, type Status } from '@/lib/mastodon';
+import { emitStatusChange } from '@/lib/events';
+import { select, success, tap } from '@/lib/haptics';
+import { lang, t } from '@/lib/i18n';
+import { ApiError, relativeTime, type Client, type Reaction, type Status, type Translation } from '@/lib/mastodon';
 import { openProfile, openStatus, statusCache } from '@/lib/nav';
 import { TEXT_SCALE, useStore } from '@/lib/store';
 import type { Palette } from '@/lib/theme';
@@ -22,12 +25,13 @@ const ICONS = {
   boost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   fav: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
-function Icon({ d, color, filled }: { d: string; color: string; filled?: boolean }) {
+function Icon({ d, color, filled, bold }: { d: string; color: string; filled?: boolean; bold?: boolean }) {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24">
-      <Path d={d} fill={filled ? color : 'none'} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={d} fill={filled ? color : 'none'} stroke={color} strokeWidth={bold ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -95,6 +99,75 @@ function QuoteBox({ status, colors }: { status: Status; colors: Palette }) {
   );
 }
 
+// Shown media: pictures, GIFs and videos (audio and unknown files are left out)
+const SHOWN_MEDIA = new Set(['image', 'gifv', 'video']);
+
+// "⋯" on a post: translate, copy or share the link, and for your own posts edit or delete
+function moreMenu(s: Status, opts: { client: Client | null; mine: boolean; translated: boolean; onTranslate: () => void; onOriginal: () => void }) {
+  const link = s.url ?? s.uri;
+  const foreign = !!s.content && (!s.language || !s.language.startsWith(lang()));
+  showSheet({
+    items: [
+      ...(opts.translated ? [{ label: t('原文を表示'), onPress: opts.onOriginal }] : foreign ? [{ label: t('翻訳する'), onPress: opts.onTranslate }] : []),
+      { label: t('リンクをコピー'), onPress: () => Clipboard.setStringAsync(link).then(() => success()) },
+      { label: t('共有…'), onPress: () => Share.share({ url: link, message: link }) },
+      ...(!opts.mine
+        ? [
+            {
+              label: t('この投稿を報告'),
+              danger: true,
+              onPress: () =>
+                showPrompt({
+                  title: t('投稿を報告'),
+                  message: t('サーバーの管理者に送られます。理由を書いてください。'),
+                  okLabel: t('報告する'),
+                  danger: true,
+                  multiline: true,
+                  onOk: (v) =>
+                    opts.client
+                      ?.report(s.account.id, v, [s.id])
+                      .then(() => (success(), Alert.alert(t('報告を送りました'))))
+                      .catch((e) => Alert.alert(t('送れませんでした'), e instanceof Error ? e.message : String(e))),
+                }),
+            },
+          ]
+        : []),
+      ...(opts.mine
+        ? [
+            { label: t('編集'), icon: 'quote' as const, onPress: () => (statusCache.set(s.id, s), router.push({ pathname: '/compose', params: { editId: s.id } })) },
+            {
+              label: t('削除'),
+              danger: true,
+              onPress: () =>
+                Alert.alert(t('この投稿を削除しますか？'), t('削除すると元に戻せません。'), [
+                  { text: t('キャンセル'), style: 'cancel' },
+                  {
+                    text: t('削除'),
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        await opts.client?.deleteStatus(s.id);
+                        success();
+                        emitStatusChange({ kind: 'deleted', id: s.id });
+                        if (router.canGoBack() && openOnDetail === s.id) router.back();
+                      } catch (e) {
+                        Alert.alert(t('削除できませんでした'), e instanceof Error ? e.message : String(e));
+                      }
+                    },
+                  },
+                ]),
+            },
+          ]
+        : []),
+    ],
+  });
+}
+// The detail screen sets this, so deleting the post there also closes the screen
+export let openOnDetail: string | null = null;
+export function setOpenOnDetail(id: string | null) {
+  openOnDetail = id;
+}
+
 // Everyone in the conversation except me: the author first, then the people they mentioned
 function replyAccts(s: Status, me?: string) {
   const people = [s.account, ...(s.mentions ?? [])].filter((p) => p.id !== me).map((p) => p.acct);
@@ -119,7 +192,10 @@ type Props = {
 };
 
 export const StatusCard = memo(function StatusCard({ status: wrapper, colors, onFavourite, onBoost, onBookmark, onLongPress, detail }: Props) {
-  const { settings, current } = useStore();
+  const { settings, current, client } = useStore();
+  const [translation, setTranslation] = useState<Translation | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [showFiltered, setShowFiltered] = useState(false);
   const scale = TEXT_SCALE[settings.textSize] * (detail ? 1.1 : 1);
   const status = wrapper.reblog ?? wrapper;
   const a = status.account;
@@ -128,9 +204,37 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
   // Remote posts have no reaction counts; still show the user's own reaction
   const shownAll = reactions.length > 0 ? reactions : myReaction ? [{ name: myReaction, count: 1, url: status.my_reaction?.url }] : [];
   const shown = settings.showReactions ? shownAll : [];
-  const media = status.media_attachments.filter((m) => m.type === 'image' || m.type === 'gifv');
+  const media = status.media_attachments.filter((m) => SHOWN_MEDIA.has(m.type));
   const open = detail ? undefined : () => openStatus(wrapper);
   const name = a.display_name || a.username;
+  const mine = !!current && a.id === current.id;
+
+  if (wrapper._deleted || status._deleted) return null;
+  // Keyword filters set on the server: "hide" drops the post, "warn" folds it away
+  const filters = status.filtered ?? wrapper.filtered ?? [];
+  if (filters.some((f) => f.filter.filter_action === 'hide')) return null;
+  if (!detail && filters.length > 0 && !showFiltered)
+    return (
+      <Pressable onPress={() => (tap(), setShowFiltered(true))} style={[styles.card, styles.filtered, { borderBottomColor: colors.line }]} accessibilityRole="button" accessibilityHint={t('押すと表示します')}>
+        <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
+          {t('フィルター「{name}」に一致しました', { name: filters.map((f) => f.filter.title).join('、') })}
+        </Text>
+        <Text style={{ color: colors.accentText, fontSize: 13, fontWeight: '600' }}>{t('表示する')}</Text>
+      </Pressable>
+    );
+
+  const translate = async () => {
+    if (!client) return;
+    setTranslating(true);
+    try {
+      setTranslation(await client.translate(status.id, lang()));
+    } catch (e) {
+      Alert.alert(t('翻訳できませんでした'), e instanceof ApiError && (e.status === 404 || e.status === 503) ? t('このサーバーでは翻訳が使えないか、この投稿は翻訳できません。') : e instanceof Error ? e.message : String(e));
+    } finally {
+      setTranslating(false);
+    }
+  };
+  const more = () => moreMenu(status, { client, mine, translated: !!translation, onTranslate: translate, onOriginal: () => setTranslation(null) });
 
   return (
     <Pressable
@@ -157,12 +261,17 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
                 @{a.acct}
               </Text>
             </Pressable>
-            {!detail && <Text style={[styles.time, { color: colors.muted }]}>{relativeTime(status.created_at)}</Text>}
+            {!detail && (
+              <Text style={[styles.time, { color: colors.muted }]}>
+                {status.edited_at ? `${t('編集済み')} · ` : ''}
+                {relativeTime(status.created_at)}
+              </Text>
+            )}
           </View>
-          {status.spoiler_text ? <Text style={[styles.cw, { color: colors.accentText }]}>⚠ {status.spoiler_text}</Text> : null}
+          {status.spoiler_text ? <Text style={[styles.cw, { color: colors.accentText }]}>⚠ {translation?.spoiler_text || status.spoiler_text}</Text> : null}
           {status.content ? (
             <RichText
-              html={status.content}
+              html={translation?.content ?? status.content}
               emojis={status.emojis}
               mentions={status.mentions}
               linkColor={colors.accentText}
@@ -171,6 +280,17 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               onPress={open}
             />
           ) : null}
+          {(translation || translating) && (
+            <Text style={{ color: colors.muted, fontSize: 12 }}>
+              {translating ? t('翻訳しています…') : t('{lang} から翻訳 ({provider})', { lang: translation!.detected_source_language, provider: translation!.provider })}
+              {translation && (
+                <Text onPress={() => setTranslation(null)} style={{ color: colors.accentText }}>
+                  {'  '}
+                  {t('原文を表示')}
+                </Text>
+              )}
+            </Text>
+          )}
           {media.length > 0 && (
             <View style={styles.mediaRow}>
               {media.slice(0, 4).map((m, i) => (
@@ -180,8 +300,13 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
                   style={[styles.media, { backgroundColor: colors.media, width: '100%', height: detail && media.length === 1 ? 240 : 140 }]}
                   contentFit="cover"
                   blurRadius={status.sensitive && settings.sensitiveMedia === 'blur' ? 40 : 0}
-                  accessibilityLabel={m.description ?? t('画像')}
+                  accessibilityLabel={m.description ?? (m.type === 'video' ? t('動画') : t('画像'))}
                 />
+                {(m.type === 'video' || m.type === 'gifv') && (
+                  <View pointerEvents="none" style={styles.playBadge}>
+                    <Text style={{ color: '#fff', fontSize: m.type === 'video' ? 16 : 11, fontWeight: '800' }}>{m.type === 'video' ? '▶' : 'GIF'}</Text>
+                  </View>
+                )}
                 </Pressable>
               ))}
             </View>
@@ -217,6 +342,9 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
             <Pressable accessibilityLabel={t('ブックマーク')} hitSlop={8} style={styles.action} onPress={() => onBookmark(wrapper)}>
               <Icon d={ICONS.bookmark} color={status.bookmarked ? colors.accentText : colors.muted} filled={status.bookmarked} />
             </Pressable>
+            <Pressable accessibilityLabel={t('その他')} hitSlop={8} style={styles.action} onPress={() => (tap(), more())}>
+              <Icon d={ICONS.more} color={colors.muted} bold />
+            </Pressable>
           </View>
         </View>
       </View>
@@ -240,6 +368,8 @@ const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 23 },
   mediaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   media: { height: 140, borderRadius: 12 },
+  playBadge: { position: 'absolute', top: '50%', left: '50%', marginTop: -20, marginLeft: -22, width: 44, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+  filtered: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   quote: { borderWidth: 1, borderRadius: 14, padding: 10, gap: 5 },
   quoteHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   quoteAvatar: { width: 20, height: 20, borderRadius: 6 },

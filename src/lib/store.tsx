@@ -44,6 +44,7 @@ export type Settings = {
   notifySound: SoundName;
   customSoundName: string;
   customColors: string[];
+  syncReadPosition: boolean;
   faceIdLock: boolean;
   language: Language;
   crashReports: boolean;
@@ -67,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifySound: 'piko',
   customSoundName: '',
   customColors: [],
+  syncReadPosition: true,
   faceIdLock: false,
   language: 'auto',
   crashReports: true,
