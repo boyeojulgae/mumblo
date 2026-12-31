@@ -106,26 +106,49 @@ async function canPlay(uri: string) {
   }
 }
 
-export async function playSound(name: SoundName) {
+function makePlayer(name: Exclude<SoundName, 'off'>): AudioPlayer | null {
+  if (name === 'custom') {
+    const f = customSoundFile();
+    return f ? createAudioPlayer({ uri: f.uri }) : null;
+  }
+  return createAudioPlayer(FILES[name]);
+}
+
+// Each call gets a number, so a sound asked for while an earlier one is still starting wins
+let latest = 0;
+
+export async function playSound(name: SoundName): Promise<void> {
   if (name === 'off') return;
+  const mine = ++latest;
   await setupAudio();
   let p = players.get(name);
   if (!p) {
-    if (name === 'custom') {
-      const f = customSoundFile();
-      if (!f) return playSound('piko');
-      p = createAudioPlayer({ uri: f.uri });
-    } else {
-      p = createAudioPlayer(FILES[name]);
-    }
+    const made = makePlayer(name);
+    if (!made) return name === 'custom' ? playSound('piko') : undefined;
+    p = made;
     players.set(name, p);
   }
   try {
     for (const [k, other] of players) if (k !== name && other.playing) other.pause();
-    p.seekTo(0);
+    // Go back to the start first and wait for it: calling play() while the seek is still
+    // going plays from the end of the last time and stops at once, so nothing is heard.
+    p.pause();
+    await p.seekTo(0);
+    if (mine !== latest) return;
     p.play();
     if (stopTimer) clearTimeout(stopTimer);
     const playing = p;
     stopTimer = setTimeout(() => playing.pause(), MAX_PLAY_MS);
+    // Last resort: if it never started (still at the start and not playing), use a fresh player.
+    // Short sounds may already be over by now; those have moved on from 0 and are left alone.
+    setTimeout(() => {
+      if (mine !== latest || playing.playing || !playing.isLoaded || playing.currentTime > 0.02) return;
+      playing.remove();
+      players.delete(name);
+      const fresh = makePlayer(name);
+      if (!fresh) return;
+      players.set(name, fresh);
+      fresh.play();
+    }, 250);
   } catch {}
 }
