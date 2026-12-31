@@ -44,3 +44,10 @@ export function setCrashReporting(on: boolean, testBuild: boolean) {
     },
   });
 }
+
+// From Settings (long-press the version): proves reports arrive. False when reporting is off.
+export function sendTestError() {
+  if (!allowed) return false;
+  Sentry.captureException(new Error('Mumblo test error (sent from Settings)'));
+  return true;
+}

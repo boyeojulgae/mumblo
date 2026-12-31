@@ -1,5 +1,9 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "テストのエラーを送りますか？": "Send a test error?",
+  "クラッシュの報告が届くかを確かめるためのものです。": "This checks that crash reports reach the developer.",
+  "送る": "Send",
+  "クラッシュの自動報告がオフのため、送れませんでした": "Crash reporting is off, so nothing was sent.",
   "クラッシュを自動で報告": "Report crashes automatically",
   "アプリが落ちたとき、落ちた場所とアプリ・iOS のバージョン、機種を開発者に送ります。アカウントや投稿の中身は送りません": "When the app crashes, sends where it broke, the app and iOS versions and the device model to the developer. Never your account or posts.",
   "この投稿はブーストできません": "This post can’t be boosted",

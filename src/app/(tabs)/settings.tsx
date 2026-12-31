@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExternalIcon } from '@/components/ExternalIcon';
+import { sendTestError } from '@/lib/crash';
 import { select } from '@/lib/haptics';
 import { authenticate, biometricLabel } from '@/lib/lock';
 import { playSound, SOUNDS } from '@/lib/sounds';
@@ -204,7 +205,8 @@ export default function SettingsScreen() {
         <Link label={t('ライセンス')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" external />
       </Group>
 
-      <Pressable onPress={tapVersion} hitSlop={10}>
+      {/* Long-press: send a test error, to check that crash reports reach the developer */}
+      <Pressable onPress={tapVersion} onLongPress={() => Alert.alert(t('テストのエラーを送りますか？'), t('クラッシュの報告が届くかを確かめるためのものです。'), [{ text: t('キャンセル'), style: 'cancel' }, { text: t('送る'), onPress: () => Alert.alert(sendTestError() ? t('送りました') : t('クラッシュの自動報告がオフのため、送れませんでした')) }])} delayLongPress={800} hitSlop={10}>
         <Text style={[styles.version, { color: colors.muted }]}>Mumblo {version}</Text>
       </Pressable>
     </ScrollView>
