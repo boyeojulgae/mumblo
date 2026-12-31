@@ -4,6 +4,11 @@ name: Deploy the report relay (Cloudflare Worker)
 # Run it by hand (Actions > this workflow > Run workflow) after changing worker/.
 on:
   workflow_dispatch:
+    inputs:
+      smoke_test:
+        description: 'After deploying, send one test report (creates a test issue)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,3 +29,18 @@ jobs:
         env:
           GH_ISSUES_TOKEN: ${{ secrets.REPORT_GITHUB_TOKEN }}
           APP_KEY: ${{ secrets.REPORT_APP_KEY }}
+
+      - name: Smoke test
+        if: ${{ inputs.smoke_test }}
+        env:
+          APP_KEY: ${{ secrets.REPORT_APP_KEY }}
+          URL: https://mumblo-report.o72169117.workers.dev/report
+        run: |
+          set -u
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL" -H 'content-type: application/json' -d '{"kind":"bug","title":"x","body":"x"}')
+          echo "without key: HTTP $code"
+          [ "$code" = 401 ] || [ "$code" = 403 ] || { echo "expected a refusal"; exit 1; }
+          out=$(curl -s -w '\nHTTP %{http_code}' -X POST "$URL" -H 'content-type: application/json' -H "x-mumblo-key: $APP_KEY" \
+            -d '{"kind":"bug","title":"Test report from the relay (please ignore)","body":"Sent by the deploy workflow to check the report pipeline."}')
+          echo "$out"
+          echo "$out" | tail -1 | grep -q 'HTTP 201'
