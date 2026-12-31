@@ -97,7 +97,7 @@ export default function Notifications() {
           </Text>
           {status && (
             <Text style={[styles.quote, { color: colors.muted, backgroundColor: colors.surface }]} numberOfLines={3}>
-              {htmlToText(status.content)}
+              {status.spoiler_text ? `⚠ ${status.spoiler_text}` : htmlToText(status.content)}
             </Text>
           )}
         </View>
