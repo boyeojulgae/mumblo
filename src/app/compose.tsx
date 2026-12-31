@@ -161,7 +161,7 @@ export default function Compose() {
     added.forEach(({ asset, a }) => upload(a, asset));
   };
 
-  const editAlt = (a: Attachment) =>
+  const editAlt = (a: Attachment) => {
     // Take the cursor out of the post text first, or what's typed goes there instead of the ALT
     input.current?.blur();
     Alert.prompt(
@@ -174,6 +174,7 @@ export default function Compose() {
       'plain-text',
       a.description,
     );
+  };
 
   const togglePoll = () => {
     tap();
