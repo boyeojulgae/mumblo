@@ -1,5 +1,12 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "センシティブな内容。押すと表示します": "Sensitive content. Tap to show",
+  "画像を読み込めませんでした": "Couldn't load the image",
+  "タップで再読み込み": "Tap to retry",
+  "センシティブな内容": "Sensitive content",
+  "タップで表示": "Tap to show",
+  "もう一度隠す": "Hide again",
+  "隠す": "Hide",
   "#{name} のフォローをやめますか？": "Unfollow #{name}?",
   "1か月": "1 month",
   "1週間": "1 week",

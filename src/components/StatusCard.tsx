@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { memo, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { showMedia } from '@/components/MediaViewer';
@@ -13,7 +13,7 @@ import { EmojiText, RichText } from '@/components/RichText';
 import { emitStatusChange } from '@/lib/events';
 import { select, success, tap } from '@/lib/haptics';
 import { lang, t } from '@/lib/i18n';
-import { ApiError, relativeTime, type Client, type Reaction, type Status, type Translation } from '@/lib/mastodon';
+import { ApiError, relativeTime, type Client, type MediaAttachment, type Reaction, type Status, type Translation } from '@/lib/mastodon';
 import { openProfile, openStatus, statusCache } from '@/lib/nav';
 import { TEXT_SCALE, useStore } from '@/lib/store';
 import type { Palette } from '@/lib/theme';
@@ -101,6 +101,60 @@ function QuoteBox({ status, colors }: { status: Status; colors: Palette }) {
 
 // Shown media: pictures, GIFs and videos (audio and unknown files are left out)
 const SHOWN_MEDIA = new Set(['image', 'gifv', 'video']);
+
+// One picture in a post. Three looks that never get mixed up:
+// - sensitive and hidden: blurred, with a "sensitive" label; the first tap shows it
+// - still loading: plain background and a small spinner (never blurred)
+// - failed to load: a message and "tap to retry"
+function MediaThumb({ m, height, hidden, colors, onPress, onReveal }: { m: MediaAttachment; height: number; hidden: boolean; colors: Palette; onPress: () => void; onReveal: () => void }) {
+  const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const src = m.preview_url ?? m.url;
+  const retry = () => (tap(), setState('loading'), setAttempt((n) => n + 1));
+  return (
+    <Pressable
+      onPress={hidden ? () => (tap(), onReveal()) : state === 'failed' ? retry : onPress}
+      style={{ width: '100%' }}
+      accessibilityRole={hidden ? 'button' : 'imagebutton'}
+      accessibilityLabel={hidden ? t('センシティブな内容。押すと表示します') : (m.description ?? (m.type === 'video' ? t('動画') : t('画像')))}
+    >
+      <Image
+        key={attempt}
+        source={src ? { uri: src, cacheKey: attempt ? `${src}#${attempt}` : undefined } : undefined}
+        style={[styles.media, { backgroundColor: colors.media, width: '100%', height }]}
+        contentFit="cover"
+        blurRadius={hidden ? 45 : 0}
+        transition={150}
+        onLoad={() => setState('ok')}
+        onError={() => setState('failed')}
+      />
+      {state === 'loading' && !hidden && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
+          <ActivityIndicator color={colors.muted} />
+        </View>
+      )}
+      {state === 'failed' && !hidden && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, { gap: 2 }]}>
+          <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{t('画像を読み込めませんでした')}</Text>
+          <Text style={{ color: colors.accentText, fontSize: 12, fontWeight: '600' }}>⟳ {t('タップで再読み込み')}</Text>
+        </View>
+      )}
+      {hidden && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, styles.sensitive]}>
+          <View style={styles.sensitivePill}>
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>⚠ {t('センシティブな内容')}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '600', marginTop: 2 }}>{t('タップで表示')}</Text>
+          </View>
+        </View>
+      )}
+      {!hidden && state !== 'failed' && (m.type === 'video' || m.type === 'gifv') && (
+        <View pointerEvents="none" style={styles.playBadge}>
+          <Text style={{ color: '#fff', fontSize: m.type === 'video' ? 16 : 11, fontWeight: '800' }}>{m.type === 'video' ? '▶' : 'GIF'}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
 
 // "⋯" on a post: translate, copy or share the link, and for your own posts edit or delete
 function moreMenu(s: Status, opts: { client: Client | null; mine: boolean; translated: boolean; onTranslate: () => void; onOriginal: () => void }) {
@@ -196,6 +250,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
   const [translation, setTranslation] = useState<Translation | null>(null);
   const [translating, setTranslating] = useState(false);
   const [showFiltered, setShowFiltered] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const scale = TEXT_SCALE[settings.textSize] * (detail ? 1.1 : 1);
   const status = wrapper.reblog ?? wrapper;
   const a = status.account;
@@ -208,6 +263,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
   const open = detail ? undefined : () => openStatus(wrapper);
   const name = a.display_name || a.username;
   const mine = !!current && a.id === current.id;
+  const sensitiveHidden = status.sensitive && settings.sensitiveMedia === 'blur' && !revealed;
 
   if (wrapper._deleted || status._deleted) return null;
   // Keyword filters set on the server: "hide" drops the post, "warn" folds it away
@@ -294,21 +350,22 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
           {media.length > 0 && (
             <View style={styles.mediaRow}>
               {media.slice(0, 4).map((m, i) => (
-                <Pressable key={m.id} onPress={() => showMedia(media, i)} style={{ width: media.length === 1 ? '100%' : '49%' }} accessibilityRole="imagebutton">
-                <Image
-                  source={m.preview_url ?? m.url}
-                  style={[styles.media, { backgroundColor: colors.media, width: '100%', height: detail && media.length === 1 ? 240 : 140 }]}
-                  contentFit="cover"
-                  blurRadius={status.sensitive && settings.sensitiveMedia === 'blur' ? 40 : 0}
-                  accessibilityLabel={m.description ?? (m.type === 'video' ? t('動画') : t('画像'))}
-                />
-                {(m.type === 'video' || m.type === 'gifv') && (
-                  <View pointerEvents="none" style={styles.playBadge}>
-                    <Text style={{ color: '#fff', fontSize: m.type === 'video' ? 16 : 11, fontWeight: '800' }}>{m.type === 'video' ? '▶' : 'GIF'}</Text>
-                  </View>
-                )}
-                </Pressable>
+                <View key={m.id} style={{ width: media.length === 1 ? '100%' : '49%' }}>
+                  <MediaThumb
+                    m={m}
+                    height={detail && media.length === 1 ? 240 : 140}
+                    hidden={sensitiveHidden}
+                    colors={colors}
+                    onPress={() => showMedia(media, i)}
+                    onReveal={() => setRevealed(true)}
+                  />
+                </View>
               ))}
+              {status.sensitive && settings.sensitiveMedia === 'blur' && revealed && (
+                <Pressable onPress={() => (tap(), setRevealed(false))} hitSlop={8} style={styles.hideAgain} accessibilityRole="button" accessibilityLabel={t('もう一度隠す')}>
+                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{t('隠す')}</Text>
+                </Pressable>
+              )}
             </View>
           )}
           {status.poll && <PollView poll={status.poll} colors={colors} />}
@@ -368,6 +425,10 @@ const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 23 },
   mediaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   media: { height: 140, borderRadius: 12 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  sensitive: { borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.25)' },
+  sensitivePill: { alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
+  hideAgain: { position: 'absolute', top: 6, right: 6, paddingHorizontal: 10, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   playBadge: { position: 'absolute', top: '50%', left: '50%', marginTop: -20, marginLeft: -22, width: 44, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   filtered: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   quote: { borderWidth: 1, borderRadius: 14, padding: 10, gap: 5 },
