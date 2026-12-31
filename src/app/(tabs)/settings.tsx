@@ -198,6 +198,7 @@ export default function SettingsScreen() {
       </Group>
 
       <Group title={t('このアプリについて')} colors={colors}>
+        <Toggle label={t('クラッシュを自動で報告')} hint={t('アプリが落ちたとき、落ちた場所とアプリ・iOS のバージョン、機種を開発者に送ります。アカウントや投稿の中身は送りません')} value={settings.crashReports} onChange={set('crashReports')} colors={colors} />
         <Link label={t('不具合を報告')} onPress={() => router.push('/report')} colors={colors} />
         <Link label={t('ソースコード')} onPress={() => WebBrowser.openBrowserAsync(REPO)} colors={colors} value="GitHub" external />
         <Link label={t('ライセンス')} onPress={() => WebBrowser.openBrowserAsync(`${REPO}/blob/main/LICENSE`)} colors={colors} value="MIT" external />

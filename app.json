@@ -42,7 +42,15 @@
           "microphonePermission": false
         }
       ],
-      "expo-mail-composer"
+      "expo-mail-composer",
+      [
+        "@sentry/react-native/expo",
+        {
+          "project": "mumblo",
+          "organization": "SENTRY_ORG_PLACEHOLDER",
+          "url": "https://sentry.io/"
+        }
+      ]
     ],
     "scheme": "mumblo",
     "experiments": {

@@ -28,6 +28,12 @@ jobs:
           CI: 1
 
       - name: Build the app without signing
+        env:
+          # Crash reports go to Sentry; with the auth token the build also uploads what turns
+          # crash locations into readable source lines (skipped until that secret exists)
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DISABLE_AUTO_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && 'true' || 'false' }}
         run: |
           set -o pipefail
           xcodebuild \

@@ -55,6 +55,7 @@ jobs:
         env:
           EXPO_PUBLIC_TEST_DOMAIN: ${{ env.TEST_DOMAIN }}
           EXPO_PUBLIC_TEST_TOKENS: ${{ secrets.MUMBLO_TEST_TOKEN }},${{ secrets.MUMBLO_TEST_TOKEN_2 }}
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
         run: |
           set -o pipefail
           xcodebuild -workspace ios/Mumblo.xcworkspace -scheme Mumblo -configuration Release \

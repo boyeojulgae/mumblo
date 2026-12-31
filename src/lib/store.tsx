@@ -11,6 +11,7 @@ import { useColorScheme } from 'react-native';
 import { revokeToken, signIn } from './auth';
 import { setHapticsEnabled } from './haptics';
 import { Client, type Feed } from './mastodon';
+import { setCrashReporting } from './crash';
 import { setLanguage, type Language } from './i18n';
 import type { SoundName } from './sounds';
 import { nextAccentColor, palette, type Palette } from './theme';
@@ -43,6 +44,7 @@ export type Settings = {
   notifySound: SoundName;
   faceIdLock: boolean;
   language: Language;
+  crashReports: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifySound: 'pop',
   faceIdLock: false,
   language: 'auto',
+  crashReports: true,
 };
 
 export const TEXT_SCALE: Record<Settings['textSize'], number> = { small: 0.9, normal: 1, large: 1.15 };
@@ -227,6 +230,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Strings are looked up while rendering, so set the language before children render
   setLanguage(process.env.EXPO_PUBLIC_UI_TEST?.endsWith('-en') ? 'en' : settings.language);
+  // Start or stop crash reports once the saved settings are in (and whenever the switch changes)
+  useEffect(() => {
+    if (ready) setCrashReporting(settings.crashReports, IS_TEST_BUILD || !!process.env.EXPO_PUBLIC_UI_TEST);
+  }, [ready, settings.crashReports]);
   const value: Store = { ready, accounts, current, client, settings, colors, addAccount, switchAccount, removeAccount, setAccountColor, updateSettings };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

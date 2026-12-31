@@ -27,6 +27,7 @@ jobs:
       - name: Build for the simulator
         env:
           EXPO_PUBLIC_UI_TEST: ${{ inputs.screen }}
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
         run: |
           set -o pipefail
           xcodebuild -workspace ios/Mumblo.xcworkspace -scheme Mumblo -configuration Release \
