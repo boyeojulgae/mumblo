@@ -6,7 +6,7 @@
 export interface Env {
   GH_ISSUES_TOKEN: string; // fine-grained token: Issues read/write on boyeojulgae/mumblo only
   APP_KEY: string; // the app sends this, to turn away casual scripts (not a real secret)
-  LIMITER: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
 const REPO = 'boyeojulgae/mumblo';
@@ -22,12 +22,22 @@ const clean = (v: unknown, max: number) => (typeof v === 'string' ? noMentions(v
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    try {
+      return await handle(req, env);
+    } catch (e) {
+      console.error('report relay failed', e);
+      return json(500, { error: 'internal error' });
+    }
+  },
+};
+
+async function handle(req: Request, env: Env): Promise<Response> {
     if (req.method !== 'POST' || new URL(req.url).pathname !== '/report') return json(404, { error: 'not found' });
     if (req.headers.get('x-mumblo-key') !== env.APP_KEY) return json(403, { error: 'forbidden' });
 
     // A few reports per address per minute at most
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
-    if (!(await env.LIMITER.limit({ key: ip })).success) return json(429, { error: 'too many reports, try again later' });
+    if (env.LIMITER && !(await env.LIMITER.limit({ key: ip })).success) return json(429, { error: 'too many reports, try again later' });
 
     let data: Record<string, unknown>;
     try {
@@ -57,5 +67,4 @@ export default {
     if (!res.ok) return json(502, { error: `GitHub answered ${res.status}` });
     const issue = (await res.json()) as { number: number; html_url: string };
     return json(201, { number: issue.number, url: issue.html_url });
-  },
-};
+}
