@@ -5,7 +5,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Boyeo } from '@/components/Boyeo';
+import { Logo } from '@/components/Logo';
 import { useStore } from '@/lib/store';
 import { t } from './i18n';
 
@@ -54,7 +54,7 @@ export function LockGate({ children }: { children: ReactNode }) {
       {children}
       {on && locked && (
         <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: colors.bg }]}>
-          <Boyeo size={88} />
+          <Logo size={110} />
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 16 }}>{t('Mumblo はロック中')}</Text>
           <Pressable onPress={unlock} style={[styles.btn, { backgroundColor: colors.accent }]}>
             <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{t('ロックを解除')}</Text>

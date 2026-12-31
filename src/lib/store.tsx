@@ -140,7 +140,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         AsyncStorage.getItem(CURRENT_KEY),
         AsyncStorage.getItem(SETTINGS_KEY),
       ]);
-      let list: SavedAccount[] = savedAccounts ? JSON.parse(savedAccounts) : [];
+      // The old teal preset was redrawn to match the new icon
+      let list: SavedAccount[] = (savedAccounts ? (JSON.parse(savedAccounts) as SavedAccount[]) : []).map((a) => (a.color === '#0E7C7B' ? { ...a, color: '#0E7D7A' } : a));
       // CI test builds only: sign in the test accounts from tokens given at build time
       if (!list.length && TEST_DOMAIN && TEST_TOKENS.length) list = await signInTestAccounts();
       const key = list.find((a) => a.key === savedCurrent)?.key ?? list[0]?.key ?? null;
@@ -233,7 +234,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // The simulator check (CI only) has no account and reads public data from mastodon.social
   const client = useMemo(() => (current && token ? new Client(current.domain, token) : process.env.EXPO_PUBLIC_UI_TEST ? new Client('mastodon.social', '') : null), [current, token]);
   const dark = settings.theme === 'dark' || (settings.theme === 'auto' && scheme === 'dark');
-  const colors = useMemo(() => palette(dark, current?.color ?? '#0E7C7B'), [dark, current?.color]);
+  const colors = useMemo(() => palette(dark, current?.color ?? '#0E7D7A'), [dark, current?.color]);
 
   // Strings are looked up while rendering, so set the language before children render
   setLanguage(process.env.EXPO_PUBLIC_UI_TEST?.endsWith('-en') ? 'en' : settings.language);

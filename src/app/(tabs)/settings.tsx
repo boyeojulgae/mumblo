@@ -173,7 +173,7 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         </View>
-        <ColorPicker visible={picking} initial={current?.color ?? '#0E7C7B'} onClose={() => setPicking(false)} onPick={pickColor} />
+        <ColorPicker visible={picking} initial={current?.color ?? '#0E7D7A'} onClose={() => setPicking(false)} onPick={pickColor} />
         <Segment label={t('文字の大きさ')} value={settings.textSize} options={[['small', t('小')], ['normal', t('標準')], ['large', t('大')]]} onChange={set('textSize')} colors={colors} />
         <Segment label={t('センシティブな画像')} value={settings.sensitiveMedia} options={[['blur', t('ぼかす')], ['show', t('表示する')]]} onChange={set('sensitiveMedia')} colors={colors} />
       </Group>

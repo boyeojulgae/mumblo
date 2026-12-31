@@ -2,7 +2,8 @@
 // and dark themes. Text in the accent colour is darkened (light theme) or
 // lightened (dark theme) until it is readable.
 
-export const ACCENTS = ['#0E7C7B', '#6D4BC3', '#C2417A', '#2F6FB5', '#C2410C', '#3F7D2B', '#9A7A12', '#4F5D75'];
+// The 5 preset colours (the first two are the icon's); any other colour can be made with the RGB picker
+export const ACCENTS = ['#0E7D7A', '#6364FF', '#C2417A', '#2F6FB5', '#C2410C'];
 export const BUBBLE_COLORS = ['#E8664A', '#F2B544', '#3FB57A', '#3D8FD1', '#9B59D0'];
 
 type RGB = [number, number, number];
@@ -29,9 +30,10 @@ const contrast = (a: RGB, b: RGB) => {
 export type Palette = ReturnType<typeof palette>;
 
 export function palette(dark: boolean, accentHex: string) {
+  // Neutral greys, not tinted by any account colour; the dark theme uses the icon's navy
   const base = dark
-    ? { bg: '#0F1515', surface: '#172020', raised: '#26322F', text: '#E6EEEE', muted: '#93A3A3', line: '#223030', media: '#1E2A2A', chip: '#1C2727', chipLine: '#2B3939', track: '#2A3636' }
-    : { bg: '#FFFFFF', surface: '#F4F7F7', raised: '#FFFFFF', text: '#142020', muted: '#5E6A6A', line: '#EEF2F2', media: '#E6EFEF', chip: '#F3F6F6', chipLine: '#E2E9E9', track: '#E3ECEC' };
+    ? { bg: '#0C101A', surface: '#141A26', raised: '#1E2533', text: '#E8ECF3', muted: '#98A1B3', line: '#1D2431', media: '#192030', chip: '#171D2A', chipLine: '#283142', track: '#252D3B' }
+    : { bg: '#FFFFFF', surface: '#F5F6F8', raised: '#FFFFFF', text: '#15181E', muted: '#5F6672', line: '#EDEFF2', media: '#E9EBEF', chip: '#F3F4F6', chipLine: '#E1E4E9', track: '#E4E7EC' };
   const A = rgb(accentHex);
   const BG = rgb(base.bg);
   let text = A;

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mumblo",
     "slug": "mumblo",
-    "version": "0.9.4",
+    "version": "0.9.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,8 +17,8 @@
     "android": {
       "package": "xyz.pulpunte_chinpun.mumblo",
       "adaptiveIcon": {
-        "backgroundColor": "#0E7C7B",
-        "foregroundImage": "./assets/icon.png"
+        "backgroundColor": "#0C101A",
+        "foregroundImage": "./assets/adaptive-icon.png"
       }
     },
     "plugins": [
@@ -48,6 +48,19 @@
           "project": "mumblo",
           "organization": "unkoco",
           "url": "https://sentry.io/"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0C101A"
+          }
         }
       ]
     ],

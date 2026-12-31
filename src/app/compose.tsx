@@ -5,7 +5,7 @@ import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, AppState, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -14,7 +14,8 @@ import { PromptHost, showPrompt } from '@/components/Prompt';
 import { QuotedStatus } from '@/components/QuotedStatus';
 import { SheetHost, showSheet, type SheetIcon } from '@/components/Sheet';
 import { failure, select, success, tap } from '@/lib/haptics';
-import { t } from '@/lib/i18n';
+import { lang, t } from '@/lib/i18n';
+import { deleteDraft, draftTitle, loadDrafts, MEDIA_KEEP_MS, saveDraft, type Draft } from '@/lib/drafts';
 import { ApiError, type Client, type CustomEmoji, type MediaAttachment, type Status } from '@/lib/mastodon';
 import { statusCache } from '@/lib/nav';
 import { IS_TEST_BUILD, useStore } from '@/lib/store';
@@ -108,10 +109,18 @@ function stricter(a: Status['visibility'], b?: Status['visibility']) {
 export default function Compose() {
   const insets = useSafeAreaInsets();
   const { client, colors, current, settings } = useStore();
-  const { replyTo, replyAcct, replyVisibility, direct, quoteId, mention } = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; replyVisibility?: Status['visibility']; direct?: string; quoteId?: string; mention?: string }>();
+  const params = useLocalSearchParams<{ replyTo?: string; replyAcct?: string; replyVisibility?: Status['visibility']; direct?: string; quoteId?: string; mention?: string }>();
+  const { replyAcct, replyVisibility, direct, mention } = params;
+  // Reply and quote targets come from the screen that opened this one, or from a draft
+  const [replyTo, setReplyTo] = useState(params.replyTo);
+  const [quoteId, setQuoteId] = useState(params.quoteId);
   // replyAcct can hold several people (everyone in the conversation), separated by spaces
   const to = (replyAcct ?? mention ?? '').split(' ').filter(Boolean);
-  const [text, setText] = useState(to.length ? to.map((a) => `@${a}`).join(' ') + ' ' : '');
+  const startText = to.length ? to.map((a) => `@${a}`).join(' ') + ' ' : '';
+  const [text, setText] = useState(startText);
+  const [draftId, setDraftId] = useState<string | undefined>(undefined);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [showDrafts, setShowDrafts] = useState(false);
   const [cw, setCw] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<Status['visibility']>(direct ? 'direct' : stricter(settings.defaultVisibility, replyVisibility));
   const [busy, setBusy] = useState(false);
@@ -128,6 +137,10 @@ export default function Compose() {
   useEffect(() => {
     if (quoteId && client) client.status(quoteId).then(setQuoted).catch(() => {});
   }, [quoteId, client]);
+
+  useEffect(() => {
+    if (current) loadDrafts(current.key).then(setDrafts);
+  }, [current]);
 
   // The emoji panel takes the keyboard's place; the keyboard coming back closes it
   useEffect(() => {
@@ -233,6 +246,7 @@ export default function Compose() {
         }
       }
       success();
+      if (draftId && current) await deleteDraft(current.key, draftId).catch(() => {});
       router.back();
     } catch (e) {
       failure();
@@ -240,6 +254,86 @@ export default function Compose() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Anything worth keeping? Mentions put in by "reply" alone don't count.
+  const hasContent = text.trim() !== startText.trim() || !!cw?.trim() || media.length > 0 || !!poll?.options.some((o) => o.trim());
+
+  const keepDraft = async () => {
+    if (!current) return;
+    await saveDraft(current.key, {
+      id: draftId,
+      text,
+      cw,
+      visibility,
+      poll,
+      media: media.filter((m) => m.media).map((m) => ({ media: m.media!, description: m.description })),
+      replyTo,
+      quoteId,
+    });
+  };
+
+  const cancel = () => {
+    if (!hasContent || busy) return router.back();
+    input.current?.blur();
+    Alert.alert(t('この下書きを保存しますか？'), t('「保存しない」を選ぶと、書いた内容は消えます。'), [
+      { text: t('書き続ける'), style: 'cancel' },
+      {
+        text: t('保存しない'),
+        style: 'destructive',
+        onPress: () => router.back(),
+      },
+      {
+        text: t('保存する'),
+        isPreferred: true,
+        onPress: async () => {
+          await keepDraft().catch(() => {});
+          success();
+          router.back();
+        },
+      },
+    ]);
+  };
+
+  const openDraft = (d: Draft) => {
+    const apply = () => {
+      setShowDrafts(false);
+      setDraftId(d.id);
+      setText(d.text);
+      setCw(d.cw);
+      setVisibility(d.visibility);
+      setPoll(d.poll);
+      setReplyTo(d.replyTo);
+      setQuoteId(d.quoteId);
+      setQuoted(d.quoteId ? statusCache.get(d.quoteId) ?? null : null);
+      selection.current = { start: d.text.length, end: d.text.length };
+      // Uploads that were never posted are removed by the server after about a day
+      const fresh = Date.now() - d.savedAt < MEDIA_KEEP_MS;
+      setMedia(fresh ? d.media.map((m, i) => ({ key: `draft-${i}-${m.media.id}`, uri: m.media.preview_url ?? m.media.url, media: m.media, description: m.description, uploading: false })) : []);
+      if (!fresh && d.media.length) Alert.alert(t('画像は外しました'), t('時間がたって、サーバーから画像が消えている可能性があるためです。もう一度付けてください。'));
+    };
+    if (hasContent) {
+      Alert.alert(t('今の内容を下書きと入れ替えますか？'), t('今書いている内容は消えます。'), [
+        { text: t('キャンセル'), style: 'cancel' },
+        { text: t('入れ替える'), style: 'destructive', onPress: apply },
+      ]);
+    } else apply();
+  };
+
+  const removeDraft = (d: Draft) => {
+    if (!current) return;
+    Alert.alert(t('この下書きを削除しますか？'), draftTitle(d) || undefined, [
+      { text: t('キャンセル'), style: 'cancel' },
+      {
+        text: t('削除'),
+        style: 'destructive',
+        onPress: async () => {
+          await deleteDraft(current.key, d.id);
+          if (d.id === draftId) setDraftId(undefined);
+          setDrafts((list) => list.filter((x) => x.id !== d.id));
+        },
+      },
+    ]);
   };
 
   const send = () => {
@@ -331,12 +425,49 @@ export default function Compose() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: bottomSpace }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={{ width: 90 }}>
+        <Pressable onPress={cancel} hitSlop={8} style={{ width: 90 }}>
           <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('キャンセル')}</Text>
         </Pressable>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{t(replyTo ? t('返信') : quoteId ? t('引用') : t('新しい投稿'))}</Text>
-        <View style={{ width: 90 }} />
+        <View style={{ width: 90, alignItems: 'flex-end' }}>
+          {drafts.length > 0 && (
+            <Pressable onPress={() => (tap(), Keyboard.dismiss(), setShowDrafts(true))} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('下書き {n}件', { n: drafts.length })}>
+              <Text style={{ color: colors.accentText, fontSize: 15 }}>
+                {t('下書き')} {drafts.length}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       </View>
+
+      <Modal visible={showDrafts} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowDrafts(false)}>
+        <View style={[styles.root, { backgroundColor: colors.bg }]}>
+          <View style={styles.header}>
+            <View style={{ width: 90 }} />
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>{t('下書き')}</Text>
+            <Pressable onPress={() => setShowDrafts(false)} hitSlop={8} style={{ width: 90, alignItems: 'flex-end' }}>
+              <Text style={{ color: colors.accentText, fontSize: 15 }}>{t('閉じる')}</Text>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 8 }}>
+            {drafts.map((d) => (
+              <Pressable key={d.id} onPress={() => openDraft(d)} onLongPress={() => removeDraft(d)} style={[styles.draft, { backgroundColor: colors.surface }, d.id === draftId && { borderColor: colors.accent, borderWidth: 1.5 }]}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text numberOfLines={3} style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
+                    {draftTitle(d) || t('(本文なし)')}
+                  </Text>
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {[new Date(d.savedAt).toLocaleString(lang() === 'ja' ? 'ja-JP' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), d.replyTo ? t('返信') : d.quoteId ? t('引用') : '', d.media.length ? t('画像 {n}枚', { n: d.media.length }) : '', d.poll ? t('アンケート') : ''].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+                <Pressable onPress={() => removeDraft(d)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('この下書きを削除')} style={styles.draftDelete}>
+                  <Text style={{ color: colors.muted, fontSize: 16 }}>✕</Text>
+                </Pressable>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
 
       <ScrollView style={styles.body} contentContainerStyle={{ gap: 12, paddingBottom: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {current && (
@@ -533,5 +664,7 @@ const styles = StyleSheet.create({
   panel: { paddingTop: 10 },
   emojiSearch: { marginHorizontal: 12, height: 38, borderRadius: 12, paddingHorizontal: 12, fontSize: 15 },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingTop: 8 },
+  draft: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent' },
+  draftDelete: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   emojiCell: { width: '12.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
 });

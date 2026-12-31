@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Boyeo } from '@/components/Boyeo';
+import { Logo } from '@/components/Logo';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { StatusCard, openProfile } from '@/components/StatusCard';
 import { select } from '@/lib/haptics';
@@ -155,7 +155,7 @@ export default function Search() {
         />
       ) : (
         <View style={styles.center}>
-          <Boyeo size={80} mumbling />
+          <Logo size={84} dim />
           <Text style={[styles.note, { color: colors.muted }]}>{t('アカウント、ハッシュタグ、投稿を探せます')}</Text>
         </View>
       )}

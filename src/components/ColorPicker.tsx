@@ -59,12 +59,12 @@ function Channel({ label, value, color, onChange }: { label: string; value: numb
 
 export function ColorPicker({ visible, initial, onClose, onPick }: { visible: boolean; initial: string; onClose: () => void; onPick: (hex: string) => void }) {
   const { colors } = useStore();
-  const [c, setC] = useState<RGB>(fromHex(initial) ?? [14, 124, 123]);
+  const [c, setC] = useState<RGB>(fromHex(initial) ?? [14, 125, 122]);
   const [code, setCode] = useState(initial.toUpperCase());
 
   useEffect(() => {
     if (!visible) return;
-    const v = fromHex(initial) ?? [14, 124, 123];
+    const v = fromHex(initial) ?? [14, 125, 122];
     setC(v);
     setCode(toHex(v));
   }, [visible, initial]);
@@ -101,7 +101,7 @@ export function ColorPicker({ visible, initial, onClose, onPick }: { visible: bo
               autoCorrect={false}
               maxLength={7}
               accessibilityLabel={t('カラーコード')}
-              placeholder="#0E7C7B"
+              placeholder="#0E7D7A"
               placeholderTextColor={colors.muted}
               style={[styles.code, { color: colors.text, backgroundColor: colors.bg, borderColor: fromHex(code) ? colors.line : colors.warn }]}
             />

@@ -8,12 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountMenu } from '@/components/AccountMenu';
 import { ComposeButton } from '@/components/ComposeButton';
 import { ExternalIcon } from '@/components/ExternalIcon';
+import { showMedia } from '@/components/MediaViewer';
 import { EmojiText, RichText } from '@/components/RichText';
 import { lang, t } from '@/lib/i18n';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { StatusCard } from '@/components/StatusCard';
 import { tap } from '@/lib/haptics';
-import { Client, type Account, type Relationship, type Status } from '@/lib/mastodon';
+import { Client, type Account, type MediaAttachment, type Relationship, type Status } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
@@ -28,6 +29,9 @@ const KINDS: { key: Kind; label: string }[] = [
 const count = (n?: number) => (n == null ? '–' : n >= 10000 ? (lang() === 'en' ? `${(n / 1000).toFixed(1)}K` : `${(n / 10000).toFixed(1)}万`) : n.toLocaleString());
 
 // A user's profile, opened by tapping an avatar
+
+// The avatar or header shown in the image viewer (the full, possibly animated, picture)
+const picture = (id: string, url: string, preview: string): MediaAttachment => ({ id, type: 'image', url, preview_url: preview, description: null });
 export default function Profile() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -96,13 +100,17 @@ export default function Profile() {
   const header = account ? (
     <View>
       {account.header_static && !account.header_static.includes('missing') ? (
-        <Image source={account.header_static} style={styles.banner} contentFit="cover" />
+        <Pressable onPress={() => showMedia([picture('header', account.header || account.header_static!, account.header_static!)], 0)} accessibilityRole="imagebutton" accessibilityLabel={t('ヘッダー画像を拡大')}>
+          <Image source={account.header_static} style={styles.banner} contentFit="cover" />
+        </Pressable>
       ) : (
         <View style={[styles.banner, { backgroundColor: colors.accentSoft }]} />
       )}
       <View style={styles.info}>
         <View style={styles.topRow}>
-          <Image source={account.avatar_static} style={[styles.avatar, { borderColor: colors.bg }]} />
+          <Pressable onPress={() => showMedia([picture('avatar', account.avatar || account.avatar_static, account.avatar_static)], 0)} accessibilityRole="imagebutton" accessibilityLabel={t('アイコンを拡大')}>
+            <Image source={account.avatar_static} style={[styles.avatar, { borderColor: colors.bg }]} />
+          </Pressable>
           {isMe ? (
             <Pressable onPress={() => WebBrowser.openBrowserAsync(`https://${current!.domain}/settings/profile`)} style={[styles.btn, { borderColor: colors.line }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

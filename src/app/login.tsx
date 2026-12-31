@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Boyeo } from '@/components/Boyeo';
+import { Logo } from '@/components/Logo';
 import { testSignInError, useStore } from '@/lib/store';
 import { t } from '@/lib/i18n';
 
@@ -35,7 +35,7 @@ export default function Login() {
           </Pressable>
         )}
         <View style={styles.hero}>
-          <Boyeo size={110} />
+          <Logo size={130} />
           <Text style={[styles.title, { color: colors.text }]}>Mumblo</Text>
           <Text style={[styles.lead, { color: colors.muted }]}>{t('使っている Mastodon のサーバーを入れてください')}</Text>
           {/* CI test builds only: why the test accounts didn't sign in */}
