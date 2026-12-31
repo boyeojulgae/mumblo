@@ -1,6 +1,6 @@
 {
   "name": "mumblo",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -17,7 +17,6 @@
     "expo-linking": "~58.0.18",
     "expo-local-authentication": "~58.0.3",
     "expo-localization": "~58.0.5",
-    "expo-mail-composer": "~58.0.4",
     "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",

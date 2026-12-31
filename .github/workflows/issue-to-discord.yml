@@ -1,0 +1,40 @@
+name: Announce new issues on Discord
+
+# Bug reports and ideas come in as GitHub issues (the app's report screen opens one).
+# Each new issue is posted to the Discord channel behind the DISCORD_WEBHOOK_URL secret.
+on:
+  issues:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: ${{ github.event.issue.title }}
+          URL: ${{ github.event.issue.html_url }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          BODY: ${{ github.event.issue.body }}
+          ACTION: ${{ github.event.action }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ', ') }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "DISCORD_WEBHOOK_URL is not set"; exit 0; fi
+          # Build the message with jq so titles and bodies can't break the JSON
+          jq -n --arg title "$TITLE" --arg url "$URL" --arg author "$AUTHOR" --arg body "${BODY:0:600}" \
+                --arg action "$ACTION" --arg labels "$LABELS" '{
+            username: "Mumblo",
+            allowed_mentions: { parse: [] },
+            embeds: [{
+              title: ((if $action == "reopened" then "Reopened: " else "New issue: " end) + $title)[0:250],
+              url: $url,
+              description: $body,
+              color: 3066993,
+              fields: ([{ name: "From", value: $author, inline: true }] + (if $labels == "" then [] else [{ name: "Labels", value: $labels, inline: true }] end))
+            }]
+          }' > msg.json
+          curl -fsS -H "Content-Type: application/json" -d @msg.json "$WEBHOOK"

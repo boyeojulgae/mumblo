@@ -1,5 +1,7 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "スクリーンショットは、開いた GitHub のページで本文に貼り付けられます。": "You can paste screenshots into the issue on the GitHub page that opens.",
+  "boyeojulgae/mumblo の Issue として公開されます(GitHub のアカウントが必要です)。": "This becomes a public issue on boyeojulgae/mumblo (you need a GitHub account).",
   "テストのエラーを送りますか？": "Send a test error?",
   "クラッシュの報告が届くかを確かめるためのものです。": "This checks that crash reports reach the developer.",
   "送る": "Send",
