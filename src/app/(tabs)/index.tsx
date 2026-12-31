@@ -13,6 +13,7 @@ import { compareIds, type Feed, type Status } from '@/lib/mastodon';
 import { select } from '@/lib/haptics';
 import { useServerInfo, useServerStats } from '@/lib/server';
 import { openStatus } from '@/lib/nav';
+import { animateNextChange } from '@/lib/motion';
 import { useStore } from '@/lib/store';
 import { useStream, useStreamEvents, type StreamName } from '@/lib/stream';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
@@ -72,6 +73,8 @@ export default function Home() {
     if (process.env.EXPO_PUBLIC_UI_TEST?.startsWith('profile')) setTimeout(() => router.push({ pathname: '/profile/[id]', params: { id: '13179' } }), 500);
   }, []);
   const atTop = useRef(true);
+  const incoming = useRef<Status[]>([]);
+  const flush = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const update = useCallback((id: string, fn: (s: Status) => Status) => setStatuses((list) => list.map((s) => patchStatus(s, id, fn))), []);
   const actions = useStatusActions(client, update);
@@ -84,12 +87,23 @@ export default function Home() {
     if (e.event === 'update') {
       try {
         const s = JSON.parse(e.payload) as Status;
-        if (atTop.current && pendingRef.current.length === 0) setStatuses((list) => (list.some((x) => x.id === s.id) ? list : [s, ...list].slice(0, 300)));
-        else setPending((p) => (p.some((x) => x.id === s.id) ? p : [s, ...p]));
+        if (atTop.current && pendingRef.current.length === 0) {
+          // Posts that arrive close together go in with one smooth move, not one jump each
+          incoming.current.unshift(s);
+          if (!flush.current)
+            flush.current = setTimeout(() => {
+              const batch = incoming.current;
+              incoming.current = [];
+              flush.current = null;
+              animateNextChange();
+              setStatuses((list) => [...batch.filter((b) => !list.some((x) => x.id === b.id)), ...list].slice(0, 300));
+            }, 350);
+        } else setPending((p) => (p.some((x) => x.id === s.id) ? p : [s, ...p]));
       } catch {
         // ignore a broken event
       }
     } else if (e.event === 'delete') {
+      animateNextChange();
       setStatuses((list) => list.filter((s) => s.id !== e.payload && s.reblog?.id !== e.payload));
       setPending((p) => p.filter((s) => s.id !== e.payload));
     } else if (e.event === 'status.update') {
@@ -116,6 +130,10 @@ export default function Home() {
 
   useEffect(() => {
     setLoading(true);
+    // Drop posts still waiting to go in from the previous feed
+    if (flush.current) clearTimeout(flush.current);
+    flush.current = null;
+    incoming.current = [];
     setStatuses([]);
     load();
   }, [load, current?.key]);
@@ -130,7 +148,10 @@ export default function Home() {
         const fresh = await client.timeline(feed, { min_id: newest, limit: 40 });
         if (fresh.length === 0) return;
         const sorted = [...fresh].sort((a, b) => compareIds(b.id, a.id));
-        if (atTop.current && pending.length === 0) setStatuses((list) => [...sorted, ...list].slice(0, 300));
+        if (atTop.current && pending.length === 0) {
+          animateNextChange();
+          setStatuses((list) => [...sorted, ...list].slice(0, 300));
+        }
         else setPending((p) => [...sorted, ...p]);
       } catch {
         // try again next time
@@ -158,6 +179,7 @@ export default function Home() {
   }, [generation, client, feed, statuses, settings.autoRefresh]);
 
   const showPending = useCallback(() => {
+    animateNextChange();
     setStatuses((list) => [...pending, ...list]);
     setPending([]);
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
