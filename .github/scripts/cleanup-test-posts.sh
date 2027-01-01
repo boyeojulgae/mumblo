@@ -12,10 +12,16 @@ SINCE="${SINCE:-$(date -u -v-3d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '3
 case "$SINCE" in 20*) ;; *) echo "could not work out the date; not deleting anything"; exit 0 ;; esac
 left=0
 for T in "$T1" "$T2"; do
-  me=$(curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/verify_credentials") || continue
+  me=$(curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/verify_credentials") || { echo "::warning::could not reach a test account (the server may be rate limiting); posts left for next time"; left=$((left + 1)); continue; }
   id=$(jq -r .id <<<"$me")
   ids_of+=("$id")
-  ids=$(curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/$id/statuses?limit=40" | jq -r --arg s "$SINCE" '.[] | select(.created_at >= $s) | .id')
+  # "Mentioned only" posts don't appear in an account's post list, so also read its home timeline
+  # (where its own direct posts and replies show up) and keep only posts written by this account
+  ids=$( {
+    curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/$id/statuses?limit=40"
+    curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/timelines/home?limit=40"
+  } | jq -r --arg s "$SINCE" --arg me "$id" '.[] | select(.account.id == $me and .created_at >= $s and .reblog == null) | .id' | sort -u)
+  echo "account $id: $(wc -w <<<"$ids" | tr -d ' ') test post(s) since $SINCE"
   for sid in $ids; do
     code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/statuses/$sid")
     case "$code" in
