@@ -1,6 +1,6 @@
 {
   "name": "mumblo",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -32,6 +32,7 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
