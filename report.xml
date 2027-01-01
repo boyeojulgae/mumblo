@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 Pro Max - iOS 26.4 - 20185151-E8A6-4B57-9FE6-C348195A2EB0" tests="4" failures="0" time="538.457" timestamp="2027-01-01T04:31:38">
+    <testcase id="04-profile" name="04-profile" classname="04-profile" file="/Users/runner/work/mumblo/mumblo/.maestro/04-profile.yaml" time="154.006" timestamp="2027-01-01T04:31:39" status="SUCCESS"/>
+    <testcase id="01-tour" name="01-tour" classname="01-tour" file="/Users/runner/work/mumblo/mumblo/.maestro/01-tour.yaml" time="78.69" timestamp="2027-01-01T04:34:13" status="SUCCESS"/>
+    <testcase id="03-compose-tools" name="03-compose-tools" classname="03-compose-tools" file="/Users/runner/work/mumblo/mumblo/.maestro/03-compose-tools.yaml" time="132.724" timestamp="2027-01-01T04:35:31" status="SUCCESS"/>
+    <testcase id="02-conversation" name="02-conversation" classname="02-conversation" file="/Users/runner/work/mumblo/mumblo/.maestro/02-conversation.yaml" time="172.822" timestamp="2027-01-01T04:37:44" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
