@@ -163,6 +163,8 @@ function moreMenu(s: Status, opts: { client: Client | null; mine: boolean; menti
   showSheet({
     items: [
       ...(opts.translated ? [{ label: t('原文を表示'), onPress: opts.onOriginal }] : foreign ? [{ label: t('翻訳する'), onPress: opts.onTranslate }] : []),
+      { label: t('お気に入りした人 ({n})', { n: s.favourites_count }), onPress: () => router.push({ pathname: '/people', params: { kind: 'favourited', id: s.id } }) },
+      { label: t('ブーストした人 ({n})', { n: s.reblogs_count }), onPress: () => router.push({ pathname: '/people', params: { kind: 'reblogged', id: s.id } }) },
       { label: t('本文をコピー'), onPress: () => Clipboard.setStringAsync(htmlToText(s.content)).then(() => success()) },
       { label: t('リンクをコピー'), onPress: () => Clipboard.setStringAsync(link).then(() => success()) },
       ...(opts.mine || opts.mentionsMe
@@ -446,11 +448,28 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               <Icon d={ICONS.reply} color={colors.muted} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.replies_count}</Text>
             </Pressable>
-            <Pressable accessibilityLabel={t('ブースト')} hitSlop={8} style={styles.action} onPress={() => boostMenu(wrapper, onBoost, current?.id)}>
+            <Pressable
+              accessibilityLabel={t('ブースト')}
+              accessibilityHint={t('長押しでブーストした人を見る')}
+              hitSlop={8}
+              style={styles.action}
+              onPress={() => boostMenu(wrapper, onBoost, current?.id)}
+              onLongPress={() => (select(), router.push({ pathname: '/people', params: { kind: 'reblogged', id: status.id } }))}
+              delayLongPress={300}
+            >
               <Icon d={ICONS.boost} color={status.reblogged ? colors.accentText : colors.muted} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.reblogs_count}</Text>
             </Pressable>
-            <Pressable accessibilityLabel={t('お気に入り')} accessibilityHint={t('長押しで絵文字のリアクション')} hitSlop={8} style={styles.action} onPress={() => onFavourite(wrapper)} onLongPress={() => (select(), onLongPress(wrapper))} delayLongPress={300}>
+            {/* Emoji reactions still open by long-pressing the post itself */}
+            <Pressable
+              accessibilityLabel={t('お気に入り')}
+              accessibilityHint={t('長押しでお気に入りした人を見る')}
+              hitSlop={8}
+              style={styles.action}
+              onPress={() => onFavourite(wrapper)}
+              onLongPress={() => (select(), router.push({ pathname: '/people', params: { kind: 'favourited', id: status.id } }))}
+              delayLongPress={300}
+            >
               <Icon d={ICONS.fav} color={status.favourited ? '#C2417A' : colors.muted} filled={status.favourited} />
               <Text style={[styles.count, { color: colors.muted }]}>{status.favourites_count}</Text>
             </Pressable>

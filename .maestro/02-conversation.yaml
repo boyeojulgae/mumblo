@@ -47,7 +47,16 @@ appId: xyz.pulpunte-chinpun.mumblo
 - tapOn: { text: "Favourite", index: 0, optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 25-favourited
-- longPressOn: { text: "Favourite", index: 0, optional: true }
+# Long-pressing the heart lists who favourited it
+- longPressOn: { text: "Favourite", index: 0 }
+- extendedWaitUntil:
+    visible: "Favourited by"
+    timeout: 15000
+- takeScreenshot: 26a-favourited-by
+- tapOn: { text: "(?s).*Back.*", index: 0 }
+- waitForAnimationToEnd
+# Emoji reactions open by long-pressing the post itself
+- longPressOn: { text: "(?s).*Mumblo e2e ${RUN}.*", index: 0, optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 26-reaction-picker
 - tapOn: { text: "(?s).*React with.*", index: 0, optional: true }

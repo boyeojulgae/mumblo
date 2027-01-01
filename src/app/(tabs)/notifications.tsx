@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServerRings } from '@/components/ServerRings';
 import { onTabReselect } from '@/lib/events';
-import { select } from '@/lib/haptics';
+import { select, tap } from '@/lib/haptics';
 import { htmlToText, relativeTime, type Account, type GroupedNotifications, type NotificationGroup, type Status } from '@/lib/mastodon';
 import { useServerInfo, useServerStats } from '@/lib/server';
 import { openProfile, openStatus } from '@/lib/nav';
@@ -76,6 +76,10 @@ export default function Notifications() {
     const status = item.status_id ? statuses.get(item.status_id) : undefined;
     const emojis = [...new Map((item.reactions ?? []).map((r) => [r.name, r])).values()];
     const verb = item.type === 'favourite' && emojis.length ? t('リアクションしました') : VERB[item.type] ? t(VERB[item.type]) : item.type;
+    const whoList =
+      (item.type === 'favourite' || item.type === 'reblog') && item.status_id
+        ? () => (tap(), router.push({ pathname: '/people', params: { kind: item.type === 'reblog' ? 'reblogged' : 'favourited', id: item.status_id! } }))
+        : undefined;
     // A follow request opens the list where it can be approved
     const open = item.type === 'follow_request' ? () => router.push({ pathname: '/people', params: { kind: 'requests' } }) : status ? () => openStatus(status) : first ? () => openProfile(first.id) : undefined;
     return (
@@ -85,18 +89,35 @@ export default function Notifications() {
         </View>
         <View style={styles.body}>
           <View style={styles.avatars}>
-            {people.slice(0, 6).map((p) => (
-              <Pressable key={p.id} onPress={() => openProfile(p.id)} hitSlop={3}>
-                <Image source={p.avatar_static} style={styles.avatar} />
+            {whoList ? (
+              // Favourites and boosts: the row of faces opens everyone who did it
+              <Pressable onPress={whoList} hitSlop={3} style={styles.faces} accessibilityRole="button" accessibilityLabel={item.type === 'reblog' ? t('ブーストした人を見る') : t('お気に入りした人を見る')}>
+                {people.slice(0, 6).map((p) => (
+                  <Image key={p.id} source={p.avatar_static} style={styles.avatar} />
+                ))}
               </Pressable>
-            ))}
+            ) : (
+              people.slice(0, 6).map((p) => (
+                <Pressable key={p.id} onPress={() => openProfile(p.id)} hitSlop={3}>
+                  <Image source={p.avatar_static} style={styles.avatar} />
+                </Pressable>
+              ))
+            )}
             <Text style={[styles.time, { color: colors.muted }]}>{item.latest_page_notification_at ? relativeTime(item.latest_page_notification_at) : ''}</Text>
           </View>
           <Text style={[styles.line, { color: colors.text }]}>
             <Text style={{ fontWeight: '700' }}>{first?.display_name || first?.username}</Text>
             {others > 0 ? t(' さんほか{v0}人が', { v0: others }) : t(' さんが')}
             {lang() === 'en' ? verb : ''}
-            {emojis.length > 0 ? t(' {v0} で', { v0: emojis.filter((e) => !e.url).map((e) => e.name).join('') }) : ''}
+            {emojis.length > 0 ? (
+              <>
+                {' '}
+                {emojis.slice(0, 6).map((e) => (e.url ? <Image key={e.name} source={e.static_url ?? e.url} style={styles.inlineEmoji} contentFit="contain" accessibilityLabel={e.name} /> : <Text key={e.name}>{e.name}</Text>))}
+                {t(' で')}
+              </>
+            ) : (
+              ''
+            )}
             {lang() === 'en' ? '' : verb}
           </Text>
           {status && (
@@ -178,6 +199,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 28, fontWeight: '700' },
+  faces: { flexDirection: 'row', gap: 4 },
+  inlineEmoji: { width: 20, height: 20 },
   filter: { flexDirection: 'row', gap: 4, marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 3, borderRadius: 11 },
   filterBtn: { flex: 1, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },

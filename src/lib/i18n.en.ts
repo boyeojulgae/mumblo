@@ -1,5 +1,12 @@
 // English for each Japanese string in the app (see i18n.ts)
 export const EN: Record<string, string> = {
+  "ブーストした人を見る": "See who boosted",
+  "お気に入りした人を見る": "See who favourited",
+  " で": "",
+  "長押しでブーストした人を見る": "Long-press to see who boosted",
+  "長押しでお気に入りした人を見る": "Long-press to see who favourited",
+  "お気に入りした人 ({n})": "Favourited by ({n})",
+  "ブーストした人 ({n})": "Boosted by ({n})",
   "CW(注意書き)付きの投稿を最初から開く": "Always expand posts with content warnings",
   "お気に入りした人": "Favourited by",
   "お知らせを閉じる": "Dismiss announcement",
