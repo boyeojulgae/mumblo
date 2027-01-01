@@ -1,0 +1,33 @@
+# Clash Mi profile for SideStore: a loopback in place of LocalDevVPN / StosVPN.
+#
+# SideStore talks to the iPhone's own developer services at 10.7.0.1. This profile makes
+# Clash Mi (mihomo core) hand every connection for 10.7.0.1 back to the iPhone itself
+# (tun.loopback-address). Only 10.7.x.x is routed into the tunnel; all other traffic stays
+# on the normal network, and nothing is sent to any proxy server.
+
+mode: rule
+log-level: warning
+ipv6: false
+allow-lan: false
+
+tun:
+  enable: true
+  stack: gvisor
+  mtu: 1280
+  auto-route: true
+  loopback-address:
+    - 10.7.0.1
+  # Only these ranges go through the tunnel (10.7.x.x for SideStore, plus the tunnel's own)
+  route-address:
+    - 10.7.0.0/16
+    - 172.19.0.0/16
+  route-exclude-address:
+    - 0.0.0.0/0
+
+dns:
+  enable: false
+
+proxies: []
+
+rules:
+  - MATCH,DIRECT
