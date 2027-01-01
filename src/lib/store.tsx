@@ -45,6 +45,10 @@ export type Settings = {
   customSoundName: string;
   customColors: string[];
   syncReadPosition: boolean;
+  expandSpoilers: boolean;
+  postLanguage: string;
+  // Whether the server's posting and reading defaults were copied in once
+  serverPrefsLoaded: string[];
   faceIdLock: boolean;
   language: Language;
   crashReports: boolean;
@@ -69,6 +73,9 @@ export const DEFAULT_SETTINGS: Settings = {
   customSoundName: '',
   customColors: [],
   syncReadPosition: true,
+  expandSpoilers: false,
+  postLanguage: '',
+  serverPrefsLoaded: [],
   faceIdLock: false,
   language: 'auto',
   crashReports: true,
@@ -92,6 +99,7 @@ type Store = {
   switchAccount: (key: string) => Promise<void>;
   removeAccount: (key: string) => Promise<void>;
   setAccountColor: (key: string, color: string) => Promise<void>;
+  updateAccountInfo: (key: string, info: { displayName: string; avatar: string }) => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
 };
 
@@ -221,6 +229,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [accounts, saveAccounts],
   );
 
+  // After editing the profile: the name and picture shown in the account list
+  const updateAccountInfo = useCallback(
+    async (key: string, info: { displayName: string; avatar: string }) => {
+      await saveAccounts(accounts.map((a) => (a.key === key ? { ...a, ...info } : a)));
+    },
+    [accounts, saveAccounts],
+  );
+
   const updateSettings = useCallback(
     async (patch: Partial<Settings>) => {
       const next = { ...settings, ...patch };
@@ -240,11 +256,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Strings are looked up while rendering, so set the language before children render
   setLanguage(process.env.EXPO_PUBLIC_UI_TEST?.endsWith('-en') ? 'en' : settings.language);
+  // The first time an account is used, copy its server-side defaults (set in the web interface):
+  // post visibility and language, opening CWs, and showing sensitive media
+  useEffect(() => {
+    if (!ready || !client || !current || IS_TEST_BUILD || settings.serverPrefsLoaded.includes(current.key)) return;
+    const first = settings.serverPrefsLoaded.length === 0;
+    client
+      .preferences()
+      .then((p) => {
+        const patch: Partial<Settings> = { serverPrefsLoaded: [...settings.serverPrefsLoaded, current.key] };
+        // Only the first account sets the app-wide defaults, so adding another doesn't change them
+        if (first) {
+          const vis = p['posting:default:visibility'];
+          if (vis === 'public' || vis === 'unlisted' || vis === 'private') patch.defaultVisibility = vis;
+          if (typeof p['posting:default:language'] === 'string') patch.postLanguage = p['posting:default:language'] as string;
+          if (p['reading:expand:spoilers'] === true) patch.expandSpoilers = true;
+          if (p['reading:expand:media'] === 'show_all') patch.sensitiveMedia = 'show';
+        }
+        updateSettings(patch);
+      })
+      .catch(() => {});
+  }, [ready, client, current?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Start or stop crash reports once the saved settings are in (and whenever the switch changes)
   useEffect(() => {
     if (ready) setCrashReporting(settings.crashReports, IS_TEST_BUILD || !!process.env.EXPO_PUBLIC_UI_TEST);
   }, [ready, settings.crashReports]);
-  const value: Store = { ready, accounts, current, client, settings, colors, addAccount, switchAccount, removeAccount, setAccountColor, updateSettings };
+  const value: Store = { ready, accounts, current, client, settings, colors, addAccount, switchAccount, removeAccount, setAccountColor, updateAccountInfo, updateSettings };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

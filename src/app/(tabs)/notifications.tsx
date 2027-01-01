@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServerRings } from '@/components/ServerRings';
 import { onTabReselect } from '@/lib/events';
+import { select } from '@/lib/haptics';
 import { htmlToText, relativeTime, type Account, type GroupedNotifications, type NotificationGroup, type Status } from '@/lib/mastodon';
 import { useServerInfo, useServerStats } from '@/lib/server';
 import { openProfile, openStatus } from '@/lib/nav';
@@ -33,6 +34,8 @@ export default function Notifications() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [filtered, setFiltered] = useState(0);
+  // "All" or "Mentions" only
+  const [only, setOnly] = useState<'all' | 'mentions'>('all');
   useFocusEffect(
     useCallback(() => {
       client?.filteredCount().then(setFiltered);
@@ -46,7 +49,7 @@ export default function Notifications() {
   const load = useCallback(async () => {
     if (!client) return;
     try {
-      setData(await client.notifications());
+      setData(await client.notifications(only === 'mentions' ? { types: ['mention'] } : {}));
       setFailed(null);
     } catch (e) {
       // Show why instead of spinning forever
@@ -54,7 +57,7 @@ export default function Notifications() {
     } finally {
       setRefreshing(false);
     }
-  }, [client]);
+  }, [client, only]);
 
   useEffect(() => {
     load();
@@ -73,7 +76,8 @@ export default function Notifications() {
     const status = item.status_id ? statuses.get(item.status_id) : undefined;
     const emojis = [...new Map((item.reactions ?? []).map((r) => [r.name, r])).values()];
     const verb = item.type === 'favourite' && emojis.length ? t('リアクションしました') : VERB[item.type] ? t(VERB[item.type]) : item.type;
-    const open = status ? () => openStatus(status) : first ? () => openProfile(first.id) : undefined;
+    // A follow request opens the list where it can be approved
+    const open = item.type === 'follow_request' ? () => router.push({ pathname: '/people', params: { kind: 'requests' } }) : status ? () => openStatus(status) : first ? () => openProfile(first.id) : undefined;
     return (
       <Pressable onPress={open} style={({ pressed }) => [styles.item, { borderBottomColor: colors.line, backgroundColor: pressed ? colors.surface : item.type === 'favourite' && emojis.length ? colors.accentSoft + '55' : 'transparent' }]}>
         <View style={[styles.icon, { backgroundColor: colors.surface }]}>
@@ -110,6 +114,29 @@ export default function Notifications() {
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
         <Text style={[styles.title, { color: colors.text }]}>{t('通知')}</Text>
         <ServerRings stats={stats} colors={colors} />
+      </View>
+      <View style={[styles.filter, { backgroundColor: colors.surface }]}>
+        {(
+          [
+            ['all', t('すべて')],
+            ['mentions', t('メンション')],
+          ] as const
+        ).map(([k, label]) => (
+          <Pressable
+            key={k}
+            onPress={() => {
+              if (k === only) return;
+              select();
+              setData(null);
+              setOnly(k);
+            }}
+            style={[styles.filterBtn, only === k && { backgroundColor: colors.raised }]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: only === k }}
+          >
+            <Text style={{ color: only === k ? colors.accentText : colors.muted, fontSize: 13, fontWeight: only === k ? '700' : '600' }}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
       {!data && failed ? (
         <View style={{ alignItems: 'center', marginTop: 40, gap: 12, paddingHorizontal: 24 }}>
@@ -151,6 +178,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 28, fontWeight: '700' },
+  filter: { flexDirection: 'row', gap: 4, marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 3, borderRadius: 11 },
+  filterBtn: { flex: 1, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 6 },

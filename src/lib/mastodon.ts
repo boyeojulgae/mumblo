@@ -24,7 +24,15 @@ export type Account = {
   following_count?: number;
   statuses_count?: number;
   fields?: { name: string; value: string; verified_at: string | null }[];
+  // Only on your own account (verify_credentials): the text as typed, for editing
+  source?: { note: string; fields: { name: string; value: string }[]; privacy?: string; sensitive?: boolean; language?: string | null; follow_requests_count?: number };
+  discoverable?: boolean | null;
 };
+
+export type Announcement = { id: string; content: string; published_at: string; read?: boolean; emojis: Emoji[] };
+export type Conversation = { id: string; unread: boolean; accounts: Account[]; last_status: Status | null };
+export type StatusEdit = { content: string; spoiler_text: string; sensitive: boolean; created_at: string; account: Account; media_attachments: MediaAttachment[]; poll?: { options: { title: string }[] } | null };
+export type TrendLink = { url: string; title: string; description: string; provider_name: string; image: string | null; author_name?: string };
 
 export type Relationship = { id: string; following: boolean; followed_by: boolean; requested: boolean; blocking: boolean; muting: boolean; domain_blocking: boolean; note: string };
 
@@ -126,6 +134,8 @@ export type Status = {
   quote_approval?: { automatic: string[]; manual: string[]; current_user: 'automatic' | 'manual' | 'denied' | 'unknown' } | null;
   quotes_count?: number;
   edited_at?: string | null;
+  pinned?: boolean;
+  muted?: boolean;
   // Server-side keyword filters that matched this post (Mastodon 4.0+)
   filtered?: { filter: { id: string; title: string; filter_action: 'warn' | 'hide' | 'blur' }; keyword_matches?: string[] | null }[];
   // Set by the app when the post was deleted while on screen
@@ -360,6 +370,113 @@ export class Client {
     return this.request<unknown>('DELETE', `/api/v2/filters/${id}`);
   }
 
+  /** The posting and reading defaults set in the web interface */
+  preferences() {
+    return this.request<Record<string, string | boolean | null>>('GET', '/api/v1/preferences');
+  }
+
+  announcements() {
+    return this.request<Announcement[]>('GET', '/api/v1/announcements');
+  }
+
+  dismissAnnouncement(id: string) {
+    return this.request<unknown>('POST', `/api/v1/announcements/${id}/dismiss`);
+  }
+
+  pin(id: string, on: boolean) {
+    return this.request<Status>('POST', `/api/v1/statuses/${id}/${on ? 'pin' : 'unpin'}`);
+  }
+
+  /** Stop (or start again) notifications for replies in this conversation */
+  muteConversation(id: string, on: boolean) {
+    return this.request<Status>('POST', `/api/v1/statuses/${id}/${on ? 'mute' : 'unmute'}`);
+  }
+
+  statusHistory(id: string) {
+    return this.request<StatusEdit[]>('GET', `/api/v1/statuses/${id}/history`);
+  }
+
+  favouritedBy(id: string, next?: string | null) {
+    return this.page<Account>(next ?? `/api/v1/statuses/${id}/favourited_by?limit=40`);
+  }
+
+  rebloggedBy(id: string, next?: string | null) {
+    return this.page<Account>(next ?? `/api/v1/statuses/${id}/reblogged_by?limit=40`);
+  }
+
+  followers(id: string, next?: string | null) {
+    return this.page<Account>(next ?? `/api/v1/accounts/${id}/followers?limit=40`);
+  }
+
+  following(id: string, next?: string | null) {
+    return this.page<Account>(next ?? `/api/v1/accounts/${id}/following?limit=40`);
+  }
+
+  followRequests(next?: string | null) {
+    return this.page<Account>(next ?? '/api/v1/follow_requests?limit=40');
+  }
+
+  answerFollowRequest(accountId: string, accept: boolean) {
+    return this.request<Relationship>('POST', `/api/v1/follow_requests/${accountId}/${accept ? 'authorize' : 'reject'}`);
+  }
+
+  pinnedStatuses(accountId: string) {
+    return this.request<Status[]>('GET', `/api/v1/accounts/${accountId}/statuses?pinned=true`);
+  }
+
+  conversations(next?: string | null) {
+    return this.page<Conversation>(next ?? '/api/v1/conversations?limit=30');
+  }
+
+  readConversation(id: string) {
+    return this.request<Conversation>('POST', `/api/v1/conversations/${id}/read`);
+  }
+
+  deleteConversation(id: string) {
+    return this.request<unknown>('DELETE', `/api/v1/conversations/${id}`);
+  }
+
+  trendingTags() {
+    return this.request<(Tag & { history?: { day: string; uses: string; accounts: string }[] })[]>('GET', '/api/v1/trends/tags?limit=10');
+  }
+
+  trendingStatuses(offset = 0) {
+    return this.request<Status[]>('GET', `/api/v1/trends/statuses?limit=20&offset=${offset}`);
+  }
+
+  trendingLinks() {
+    return this.request<TrendLink[]>('GET', '/api/v1/trends/links?limit=10');
+  }
+
+  /** Change your own profile. Pictures are sent as files; leave anything out to keep it. */
+  async updateProfile(p: { display_name?: string; note?: string; locked?: boolean; fields?: { name: string; value: string }[]; avatar?: { uri: string; name: string; type: string }; header?: { uri: string; name: string; type: string } }) {
+    const form = new FormData();
+    if (p.display_name !== undefined) form.append('display_name', p.display_name);
+    if (p.note !== undefined) form.append('note', p.note);
+    if (p.locked !== undefined) form.append('locked', p.locked ? 'true' : 'false');
+    if (p.fields) {
+      // Send every slot, so a field that was cleared is removed on the server
+      for (let i = 0; i < 4; i++) {
+        form.append(`fields_attributes[${i}][name]`, p.fields[i]?.name ?? '');
+        form.append(`fields_attributes[${i}][value]`, p.fields[i]?.value ?? '');
+      }
+    }
+    for (const key of ['avatar', 'header'] as const) {
+      const f = p[key];
+      if (f) form.append(key, new FSFile(f.uri) as unknown as Blob, f.name);
+    }
+    const res = await fetch(`https://${this.domain}/api/v1/accounts/update_credentials`, { method: 'PATCH', headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' }, body: form });
+    if (!res.ok) {
+      let message = `HTTP ${res.status}`;
+      try {
+        const json = await res.json();
+        if (json?.error) message = String(json.error);
+      } catch {}
+      throw new ApiError(res.status, message);
+    }
+    return (await res.json()) as Account;
+  }
+
   deleteStatus(id: string) {
     return this.request<Status>('DELETE', `/api/v1/statuses/${id}`);
   }
@@ -404,9 +521,10 @@ export class Client {
   // so after that we read the plain list and group it here the same way.
   private noGroupedNotifications = false;
 
-  async notifications(params: { max_id?: string } = {}): Promise<GroupedNotifications> {
+  async notifications(params: { max_id?: string; types?: string[] } = {}): Promise<GroupedNotifications> {
     const q = new URLSearchParams({ limit: '30', expand_accounts: 'full' });
     if (params.max_id) q.set('max_id', params.max_id);
+    for (const type of params.types ?? []) q.append('types[]', type);
     if (!this.noGroupedNotifications) {
       try {
         return await this.request<GroupedNotifications>('GET', `/api/v2/notifications?${q}`);

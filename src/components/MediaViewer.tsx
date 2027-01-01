@@ -4,12 +4,14 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { success, tap } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import type { MediaAttachment } from '@/lib/mastodon';
+import { saveMedia } from '@/lib/save';
 
 type Show = { media: MediaAttachment[]; index: number };
 const hosts: ((s: Show) => void)[] = [];
@@ -118,6 +120,17 @@ export function MediaViewerHost() {
   }, [fade]);
 
   const close = () => setShown(null);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!m) return;
+    tap();
+    setSaving(true);
+    const r = await saveMedia(m);
+    setSaving(false);
+    if (r === 'saved') success();
+    else if (r === 'denied') Alert.alert(t('写真に保存できません'), t('設定 → アプリ → Mumblo → 写真 で「写真を追加のみ」を許可してください。'));
+    else Alert.alert(t('保存できませんでした'), t('もう一度試してください。'));
+  };
   // Dragging down fades the black background, as in X
   const onDrag = (dy: number) => fade.setValue(Math.max(0.3, 1 - Math.abs(dy) / 400));
   const m = shown?.media[index];
@@ -159,7 +172,15 @@ export function MediaViewerHost() {
                 {index + 1} / {shown.media.length}
               </Text>
             )}
-            <View style={{ width: 36 }} />
+            <Pressable onPress={save} disabled={saving || !m} hitSlop={10} style={[styles.round, saving && { opacity: 0.5 }]} accessibilityLabel={t('写真に保存')}>
+              {saving ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M12 4v11M7 10l5 5 5-5M5 19h14" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                </Svg>
+              )}
+            </Pressable>
           </View>
           {m?.description ? (
             <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]} pointerEvents="box-none">

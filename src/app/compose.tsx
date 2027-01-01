@@ -74,6 +74,35 @@ function useCustomEmojis(client: Client | null) {
   return list;
 }
 
+// Post languages (ISO 639-1). '' = leave it to the server to guess
+const LANGUAGES: [string, string][] = [
+  ['', '自動'],
+  ['ja', '日本語'],
+  ['en', 'English'],
+  ['ko', '한국어'],
+  ['zh', '中文'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  ['de', 'Deutsch'],
+  ['pt', 'Português'],
+  ['it', 'Italiano'],
+  ['ru', 'Русский'],
+];
+
+// The @name, #tag or :emoji being typed just before the cursor
+type Token = { kind: '@' | '#' | ':'; q: string; start: number; end: number };
+function tokenAt(text: string, caret: number): Token | null {
+  const before = text.slice(0, caret);
+  const m = before.match(/(^|[\s(（])([@#:])([A-Za-z0-9_.@\-\u00C0-\u024F\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\uFF66-\uFF9F]{1,40})$/);
+  if (!m) return null;
+  const kind = m[2] as Token['kind'];
+  const q = m[3];
+  if (kind === ':' && q.length < 2) return null;
+  return { kind, q, start: caret - q.length - 1, end: caret };
+}
+
+type Suggestion = { key: string; label: string; sub?: string; image?: string; insert: string };
+
 type Attachment = { key: string; uri: string; media?: MediaAttachment; description: string; uploading: boolean; failed?: boolean; video?: boolean };
 
 function ToolIcon({ kind, color }: { kind: 'image' | 'emoji' | 'poll' | 'clock'; color: string }) {
@@ -133,6 +162,12 @@ export default function Compose() {
   const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
   const [pickingTime, setPickingTime] = useState<Date | null>(null);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
+  const [language, setLanguage] = useState(settings.postLanguage);
+  // Thread: after posting, keep the screen open to write the next part as a reply to it
+  const [chain, setChain] = useState(false);
+  const [chainCount, setChainCount] = useState(0);
+  const [caret, setCaret] = useState(0);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [showDrafts, setShowDrafts] = useState(false);
   const [cw, setCw] = useState<string | null>(null);
@@ -146,7 +181,7 @@ export default function Compose() {
   const selection = useRef({ start: text.length, end: text.length });
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const keyboard = useKeyboardHeight();
-  const emojis = useCustomEmojis(panel ? client : null);
+  const emojis = useCustomEmojis(client);
 
   useEffect(() => {
     if (quoteId && client) client.status(quoteId).then(setQuoted).catch(() => {});
@@ -199,21 +234,52 @@ export default function Compose() {
     }
   };
 
-  const pickImages = async () => {
-    tap();
-    if (poll) return Alert.alert(t('アンケートと画像は一緒に付けられません'));
-    if (media.some((m) => m.video)) return Alert.alert(t('動画は1本だけ付けられます'), t('動画と画像は一緒に付けられません。'));
+  // Checks shared by the library and the camera; returns how many more can be added, or null
+  const roomForMedia = () => {
+    if (poll) return Alert.alert(t('アンケートと画像は一緒に付けられません')), null;
+    if (media.some((m) => m.video)) return Alert.alert(t('動画は1本だけ付けられます'), t('動画と画像は一緒に付けられません。')), null;
     const room = MAX_MEDIA - media.length;
-    if (room <= 0) return Alert.alert(t('画像は4枚までです'));
-    // Videos only when nothing is attached yet (Mastodon takes up to 4 images, or 1 video)
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: media.length ? ['images'] : ['images', 'videos'], allowsMultipleSelection: true, selectionLimit: room, quality: 0.9, exif: false, videoMaxDuration: 600 });
-    if (res.canceled) return;
-    const videos = res.assets.filter((x) => x.type === 'video');
-    if (videos.length && res.assets.length > 1) Alert.alert(t('動画は1本だけ付けられます'), t('動画と画像は一緒に付けられないので、動画だけを付けました。'));
-    const chosen = videos.length ? [videos[0]] : res.assets.slice(0, room);
+    if (room <= 0) return Alert.alert(t('画像は4枚までです')), null;
+    return room;
+  };
+
+  const attach = (assets: ImagePicker.ImagePickerAsset[], room: number) => {
+    const videos = assets.filter((x) => x.type === 'video');
+    if (videos.length && assets.length > 1) Alert.alert(t('動画は1本だけ付けられます'), t('動画と画像は一緒に付けられないので、動画だけを付けました。'));
+    const chosen = videos.length ? [videos[0]] : assets.slice(0, room);
     const added = chosen.map((asset, i) => ({ asset, a: { key: `${Date.now()}-${i}`, uri: asset.uri, description: '', uploading: true, video: asset.type === 'video' } as Attachment }));
     setMedia((list) => [...list, ...added.map((x) => x.a)]);
     added.forEach(({ asset, a }) => upload(a, asset));
+  };
+
+  const fromLibrary = async () => {
+    const room = roomForMedia();
+    if (room === null) return;
+    // Videos only when nothing is attached yet (Mastodon takes up to 4 images, or 1 video)
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: media.length ? ['images'] : ['images', 'videos'], allowsMultipleSelection: true, selectionLimit: room, quality: 0.9, exif: false, videoMaxDuration: 600 });
+    if (!res.canceled) attach(res.assets, room);
+  };
+
+  const fromCamera = async () => {
+    const room = roomForMedia();
+    if (room === null) return;
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return Alert.alert(t('カメラを使えません'), t('設定 → アプリ → Mumblo で、カメラを許可してください。'));
+    const res = await ImagePicker.launchCameraAsync({ mediaTypes: media.length ? ['images'] : ['images', 'videos'], quality: 0.9, exif: false, videoMaxDuration: 600 });
+    if (!res.canceled) attach(res.assets, room);
+  };
+
+  const pickImages = () => {
+    tap();
+    if (roomForMedia() === null) return;
+    Keyboard.dismiss();
+    showSheet({
+      items: [
+        // Wait for the sheet to finish closing: iOS can't show the picker over a closing sheet
+        { label: t('写真や動画を選ぶ'), onPress: () => setTimeout(fromLibrary, 400) },
+        { label: t('カメラで撮る'), onPress: () => setTimeout(fromCamera, 400) },
+      ],
+    });
   };
 
   const editAlt = (a: Attachment) => {
@@ -261,6 +327,65 @@ export default function Compose() {
     return (emojis ?? []).filter((e) => !q || e.shortcode.toLowerCase().includes(q));
   }, [emojis, emojiQuery]);
 
+  const token = useMemo(() => tokenAt(text, caret), [text, caret]);
+  useEffect(() => {
+    if (!token || !client) return setSuggestions([]);
+    if (token.kind === ':') {
+      const q = token.q.toLowerCase();
+      setSuggestions(
+        (emojis ?? [])
+          .filter((e) => e.shortcode.toLowerCase().includes(q))
+          .sort((a, b) => Number(!a.shortcode.toLowerCase().startsWith(q)) - Number(!b.shortcode.toLowerCase().startsWith(q)))
+          .slice(0, 12)
+          .map((e) => ({ key: e.shortcode, label: `:${e.shortcode}:`, image: e.static_url ?? e.url, insert: `:${e.shortcode}: ` })),
+      );
+      return;
+    }
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const r = await client.search(token.q, token.kind === '@' ? 'accounts' : 'hashtags');
+        if (stale) return;
+        setSuggestions(
+          token.kind === '@'
+            ? r.accounts.slice(0, 8).map((a) => ({ key: a.id, label: a.display_name || a.username, sub: `@${a.acct}`, image: a.avatar_static, insert: `@${a.acct} ` }))
+            : r.hashtags.slice(0, 8).map((h) => ({ key: h.name, label: `#${h.name}`, insert: `#${h.name} ` })),
+        );
+      } catch {
+        if (!stale) setSuggestions([]);
+      }
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [token?.kind, token?.q, client, emojis]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const applySuggestion = (sug: Suggestion) => {
+    if (!token) return;
+    select();
+    const next = text.slice(0, token.start) + sug.insert + text.slice(token.end);
+    const pos = token.start + sug.insert.length;
+    setText(next);
+    selection.current = { start: pos, end: pos };
+    setCaret(pos);
+    setSuggestions([]);
+  };
+
+  const chooseLanguage = () => {
+    tap();
+    Keyboard.dismiss();
+    showSheet({
+      title: t('投稿の言語'),
+      items: LANGUAGES.map(([code, label]) => ({
+        label: code ? label : t(label),
+        sub: code ? code : t('サーバーにまかせる'),
+        selected: code === language,
+        onPress: () => setLanguage(code),
+      })),
+    });
+  };
+
   const doSend = async () => {
     if (!client) return;
     setBusy(true);
@@ -275,6 +400,7 @@ export default function Compose() {
         quoted_status_id: quoteId,
         media_ids: media.length ? media.map((m) => m.media!.id) : undefined,
         poll: poll ? { options: poll.options.map((o) => o.trim()).filter(Boolean), expires_in: poll.expiresIn, multiple: poll.multiple } : undefined,
+        language: language || undefined,
       };
       if (editId) {
         const { visibility: _v, in_reply_to_id: _r, quoted_status_id: _q, ...rest } = options;
@@ -300,9 +426,10 @@ export default function Compose() {
         return;
       }
       // The server may still be processing an image; wait a little and try again
+      let posted: Status | null = null;
       for (let tries = 0; ; tries++) {
         try {
-          await client.post(text, options);
+          posted = await client.post(text, options);
           break;
         } catch (e) {
           if (e instanceof ApiError && e.status === 422 && media.length && tries < 5) await new Promise((r) => setTimeout(r, 2000));
@@ -311,6 +438,22 @@ export default function Compose() {
       }
       success();
       if (draftId && current) await deleteDraft(current.key, draftId).catch(() => {});
+      if (chain && posted) {
+        // Next part of the thread: a reply to what was just posted, same audience, fresh text
+        setReplyTo(posted.id);
+        setQuoteId(undefined);
+        setQuoted(null);
+        setText('');
+        setCw(null);
+        setMedia([]);
+        setPoll(null);
+        setDraftId(undefined);
+        setChainCount((n) => n + 1);
+        selection.current = { start: 0, end: 0 };
+        setCaret(0);
+        input.current?.focus();
+        return;
+      }
       router.back();
     } catch (e) {
       failure();
@@ -602,7 +745,10 @@ export default function Compose() {
           ref={input}
           value={text}
           onChangeText={setText}
-          onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
+          onSelectionChange={(e) => {
+            selection.current = e.nativeEvent.selection;
+            setCaret(e.nativeEvent.selection.end);
+          }}
           onFocus={() => setPanel(false)}
           autoFocus
           multiline
@@ -712,6 +858,35 @@ export default function Compose() {
           )}
         </View>
       )}
+      {suggestions.length > 0 && (
+        <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={[styles.suggest, { borderTopColor: colors.line }]} contentContainerStyle={{ paddingHorizontal: 12, gap: 8, alignItems: 'center' }}>
+          {suggestions.map((sug) => (
+            <Pressable key={sug.key} onPress={() => applySuggestion(sug)} style={[styles.sugChip, { backgroundColor: colors.surface }]} accessibilityRole="button" accessibilityLabel={sug.sub ?? sug.label}>
+              {sug.image ? <Image source={sug.image} style={token?.kind === ':' ? styles.sugEmoji : styles.sugAvatar} /> : null}
+              <View>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600', maxWidth: 160 }} numberOfLines={1}>
+                  {sug.label}
+                </Text>
+                {sug.sub ? (
+                  <Text style={{ color: colors.muted, fontSize: 11, maxWidth: 160 }} numberOfLines={1}>
+                    {sug.sub}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+      {!editId && (
+        <View style={[styles.extras, { borderTopColor: colors.line }]}>
+          <Pressable onPress={chooseLanguage} hitSlop={6} style={[styles.extraChip, { borderColor: colors.line }]} accessibilityRole="button" accessibilityLabel={`${t('投稿の言語')}: ${language || t('自動')}`}>
+            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>🌐 {language ? (LANGUAGES.find(([c]) => c === language)?.[1] ?? language) : t('言語: 自動')}</Text>
+          </Pressable>
+          <Pressable onPress={() => (select(), setChain((c) => !c))} hitSlop={6} style={[styles.extraChip, { borderColor: chain ? colors.accent : colors.line, backgroundColor: chain ? colors.accentSoft : 'transparent' }]} accessibilityRole="switch" accessibilityState={{ checked: chain }}>
+            <Text style={{ color: chain ? colors.accentText : colors.text, fontSize: 12, fontWeight: '600' }}>🧵 {chainCount ? t('スレッド {n}件目を書いています', { n: chainCount + 1 }) : t('続けて書く(スレッド)')}</Text>
+          </Pressable>
+        </View>
+      )}
       <View testID="compose-toolbar" style={[styles.toolbar, { borderTopColor: colors.line, paddingBottom: bottomSpace > 0 || panel ? 8 : 8 + insets.bottom }]}>
         <Pressable onPress={pickImages} hitSlop={6} style={styles.tool} accessibilityLabel={t('画像を添付')}>
           <ToolIcon kind="image" color={media.length ? colors.accentText : colors.text} />
@@ -784,6 +959,12 @@ const styles = StyleSheet.create({
   pollMultiple: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32 },
   check: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   smallChip: { height: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, justifyContent: 'center' },
+  suggest: { flexGrow: 0, height: 52, borderTopWidth: StyleSheet.hairlineWidth },
+  sugChip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 10, borderRadius: 12 },
+  sugAvatar: { width: 26, height: 26, borderRadius: 7 },
+  sugEmoji: { width: 24, height: 24 },
+  extras: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  extraChip: { height: 28, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, justifyContent: 'center' },
   pasteBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
   tool: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

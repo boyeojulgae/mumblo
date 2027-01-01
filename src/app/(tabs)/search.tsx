@@ -1,14 +1,16 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/Logo';
 import { ReactionPicker } from '@/components/ReactionPicker';
-import { StatusCard, openProfile } from '@/components/StatusCard';
+import { StatusCard } from '@/components/StatusCard';
+import { openProfile } from '@/lib/nav';
 import { select } from '@/lib/haptics';
-import type { Account, SearchResults, Status, Tag } from '@/lib/mastodon';
+import type { Account, SearchResults, Status, Tag, TrendLink } from '@/lib/mastodon';
 import { useServerInfo } from '@/lib/server';
 import { useStore } from '@/lib/store';
 import { patchStatus, useStatusActions } from '@/lib/useStatusActions';
@@ -22,7 +24,8 @@ const KINDS: [Kind, string][] = [
   ['hashtags', 'ハッシュタグ'],
 ];
 
-type Row = { key: string; account?: Account; tag?: Tag; status?: Status; heading?: string };
+type Row = { key: string; account?: Account; tag?: Tag; status?: Status; link?: TrendLink; heading?: string };
+type Trends = { tags: Tag[]; links: TrendLink[]; statuses: Status[] };
 
 export default function Search() {
   const insets = useSafeAreaInsets();
@@ -35,7 +38,18 @@ export default function Search() {
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<Status | null>(null);
 
-  const update = useCallback((id: string, fn: (s: Status) => Status) => setResults((r) => (r ? { ...r, statuses: r.statuses.map((s) => patchStatus(s, id, fn)) } : r)), []);
+  // What's being talked about on this server, shown before searching
+  const [trends, setTrends] = useState<Trends | null>(null);
+  useEffect(() => {
+    if (!client) return;
+    setTrends(null);
+    Promise.all([client.trendingTags().catch(() => []), client.trendingLinks().catch(() => []), client.trendingStatuses().catch(() => [])]).then(([tags, links, statuses]) => setTrends({ tags, links, statuses }));
+  }, [client]);
+
+  const update = useCallback((id: string, fn: (s: Status) => Status) => {
+    setResults((r) => (r ? { ...r, statuses: r.statuses.map((s) => patchStatus(s, id, fn)) } : r));
+    setTrends((tr) => (tr ? { ...tr, statuses: tr.statuses.map((s) => patchStatus(s, id, fn)) } : tr));
+  }, []);
   const actions = useStatusActions(client, update);
 
   const run = async (k: Kind = kind) => {
@@ -63,7 +77,30 @@ export default function Search() {
     add(t('投稿'), results.statuses.map((s) => ({ key: `s-${s.id}`, status: s })));
   }
 
+  const trendRows: Row[] = [];
+  if (trends) {
+    if (trends.tags.length) trendRows.push({ key: 'h-tags', heading: t('話題のハッシュタグ') }, ...trends.tags.slice(0, 6).map((tag) => ({ key: `tt-${tag.name}`, tag })));
+    if (trends.links.length) trendRows.push({ key: 'h-links', heading: t('話題のニュース') }, ...trends.links.slice(0, 5).map((link) => ({ key: `tl-${link.url}`, link })));
+    if (trends.statuses.length) trendRows.push({ key: 'h-statuses', heading: t('話題の投稿') }, ...trends.statuses.map((status) => ({ key: `ts-${status.id}`, status })));
+  }
+
   const renderItem = ({ item }: { item: Row }) => {
+    if (item.link) {
+      const l = item.link;
+      return (
+        <Pressable onPress={() => WebBrowser.openBrowserAsync(l.url)} style={[styles.row, { borderBottomColor: colors.line, alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }} numberOfLines={1}>
+              {l.provider_name}
+            </Text>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15, lineHeight: 20 }} numberOfLines={3}>
+              {l.title}
+            </Text>
+          </View>
+          {l.image ? <Image source={l.image} style={styles.linkImage} contentFit="cover" /> : null}
+        </Pressable>
+      );
+    }
     if (item.heading) return <Text style={[styles.heading, { color: colors.muted }]}>{item.heading}</Text>;
     if (item.account) {
       const a = item.account;
@@ -105,7 +142,13 @@ export default function Search() {
       <Text style={[styles.title, { color: colors.text }]}>{t('検索')}</Text>
       <TextInput
         value={q}
-        onChangeText={setQ}
+        onChangeText={(v) => {
+          setQ(v);
+          if (!v.trim()) {
+            setResults(null);
+            setError(null);
+          }
+        }}
         onSubmitEditing={() => run()}
         returnKeyType="search"
         placeholder={t('キーワード、@アカウント、#ハッシュタグ')}
@@ -153,6 +196,10 @@ export default function Search() {
             ) : undefined
           }
         />
+      ) : trendRows.length > 0 ? (
+        <FlatList data={trendRows} keyExtractor={(r) => r.key} renderItem={renderItem} keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 40 }} />
+      ) : !trends ? (
+        <ActivityIndicator style={{ marginTop: 30 }} color={colors.accent} />
       ) : (
         <View style={styles.center}>
           <Logo size={84} dim />
@@ -186,6 +233,7 @@ const styles = StyleSheet.create({
   kind: { height: 32, paddingHorizontal: 12, borderRadius: 16, justifyContent: 'center' },
   heading: { fontSize: 12, fontWeight: '700', marginHorizontal: 20, marginTop: 14, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  linkImage: { width: 72, height: 72, borderRadius: 10 },
   avatar: { width: 44, height: 44, borderRadius: 12 },
   tagIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },

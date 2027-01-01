@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmojiText } from '@/components/RichText';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { openProfile } from '@/components/StatusCard';
+import { openProfile } from '@/lib/nav';
 import { select, success } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
 import type { Account } from '@/lib/mastodon';

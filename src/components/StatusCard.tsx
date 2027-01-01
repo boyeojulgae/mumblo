@@ -13,7 +13,7 @@ import { EmojiText, RichText } from '@/components/RichText';
 import { emitStatusChange } from '@/lib/events';
 import { select, success, tap } from '@/lib/haptics';
 import { lang, t } from '@/lib/i18n';
-import { ApiError, relativeTime, type Client, type MediaAttachment, type Reaction, type Status, type Translation } from '@/lib/mastodon';
+import { ApiError, htmlToText, relativeTime, type Client, type MediaAttachment, type Reaction, type Status, type Translation } from '@/lib/mastodon';
 import { openProfile, openStatus, statusCache } from '@/lib/nav';
 import { TEXT_SCALE, useStore } from '@/lib/store';
 import type { Palette } from '@/lib/theme';
@@ -157,13 +157,38 @@ function MediaThumb({ m, height, hidden, colors, onPress, onReveal }: { m: Media
 }
 
 // "⋯" on a post: translate, copy or share the link, and for your own posts edit or delete
-function moreMenu(s: Status, opts: { client: Client | null; mine: boolean; translated: boolean; onTranslate: () => void; onOriginal: () => void }) {
+function moreMenu(s: Status, opts: { client: Client | null; mine: boolean; mentionsMe: boolean; translated: boolean; onTranslate: () => void; onOriginal: () => void }) {
   const link = s.url ?? s.uri;
   const foreign = !!s.content && (!s.language || !s.language.startsWith(lang()));
   showSheet({
     items: [
       ...(opts.translated ? [{ label: t('原文を表示'), onPress: opts.onOriginal }] : foreign ? [{ label: t('翻訳する'), onPress: opts.onTranslate }] : []),
+      { label: t('本文をコピー'), onPress: () => Clipboard.setStringAsync(htmlToText(s.content)).then(() => success()) },
       { label: t('リンクをコピー'), onPress: () => Clipboard.setStringAsync(link).then(() => success()) },
+      ...(opts.mine || opts.mentionsMe
+        ? [
+            {
+              label: s.muted ? t('この会話の通知を再開') : t('この会話の通知を止める'),
+              onPress: () =>
+                opts.client
+                  ?.muteConversation(s.id, !s.muted)
+                  .then((x) => (success(), emitStatusChange({ kind: 'edited', status: x })))
+                  .catch((e) => Alert.alert(t('うまくいきませんでした'), e instanceof Error ? e.message : String(e))),
+            },
+          ]
+        : []),
+      ...(opts.mine && (s.visibility === 'public' || s.visibility === 'unlisted')
+        ? [
+            {
+              label: s.pinned ? t('プロフィールへの固定を外す') : t('プロフィールに固定する'),
+              onPress: () =>
+                opts.client
+                  ?.pin(s.id, !s.pinned)
+                  .then((x) => (success(), emitStatusChange({ kind: 'edited', status: x })))
+                  .catch((e) => Alert.alert(t('うまくいきませんでした'), e instanceof Error ? e.message : String(e))),
+            },
+          ]
+        : []),
       { label: t('共有…'), onPress: () => Share.share({ url: link, message: link }) },
       ...(!opts.mine
         ? [
@@ -251,6 +276,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
   const [translating, setTranslating] = useState(false);
   const [showFiltered, setShowFiltered] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [cwOpen, setCwOpen] = useState(settings.expandSpoilers);
   const scale = TEXT_SCALE[settings.textSize] * (detail ? 1.1 : 1);
   const status = wrapper.reblog ?? wrapper;
   const a = status.account;
@@ -263,6 +289,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
   const open = detail ? undefined : () => openStatus(wrapper);
   const name = a.display_name || a.username;
   const mine = !!current && a.id === current.id;
+  const bodyHidden = !!status.spoiler_text && !cwOpen;
   const sensitiveHidden = status.sensitive && settings.sensitiveMedia === 'blur' && !revealed;
 
   if (wrapper._deleted || status._deleted) return null;
@@ -290,7 +317,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
       setTranslating(false);
     }
   };
-  const more = () => moreMenu(status, { client, mine, translated: !!translation, onTranslate: translate, onOriginal: () => setTranslation(null) });
+  const more = () => moreMenu(status, { client, mine, mentionsMe: !!current && !!status.mentions?.some((x) => x.id === current.id), translated: !!translation, onTranslate: translate, onOriginal: () => setTranslation(null) });
 
   return (
     <Pressable
@@ -303,6 +330,11 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
       {wrapper.reblog && (
         <Text style={[styles.boostedBy, { color: colors.muted }]} numberOfLines={1}>
           ↻ {t('{name} さんがブースト', { name: wrapper.account.display_name || wrapper.account.username })}
+        </Text>
+      )}
+      {status.pinned && !wrapper.reblog && !detail && (
+        <Text style={[styles.boostedBy, { color: colors.muted }]} numberOfLines={1}>
+          📌 {t('固定された投稿')}
         </Text>
       )}
       <View style={styles.row}>
@@ -324,8 +356,15 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               </Text>
             )}
           </View>
-          {status.spoiler_text ? <Text style={[styles.cw, { color: colors.accentText }]}>⚠ {translation?.spoiler_text || status.spoiler_text}</Text> : null}
-          {status.content ? (
+          {status.spoiler_text ? (
+            <View style={styles.cwRow}>
+              <Text style={[styles.cw, { color: colors.accentText, flexShrink: 1 }]}>⚠ {translation?.spoiler_text || status.spoiler_text}</Text>
+              <Pressable onPress={() => (tap(), setCwOpen((o) => !o))} hitSlop={8} style={[styles.cwBtn, { borderColor: colors.line }]} accessibilityRole="button">
+                <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>{cwOpen ? t('たたむ') : t('続きを読む')}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {bodyHidden ? null : status.content ? (
             <RichText
               html={translation?.content ?? status.content}
               emojis={status.emojis}
@@ -347,7 +386,7 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               )}
             </Text>
           )}
-          {media.length > 0 && (
+          {!bodyHidden && media.length > 0 && (
             <View style={styles.mediaRow}>
               {media.slice(0, 4).map((m, i) => (
                 <View key={m.id} style={{ width: media.length === 1 ? '100%' : '49%' }}>
@@ -368,7 +407,10 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
               )}
             </View>
           )}
-          {status.poll && <PollView poll={status.poll} colors={colors} />}
+          {bodyHidden && (media.length > 0 || status.poll) && (
+            <Text style={{ color: colors.muted, fontSize: 12 }}>{[media.length ? t('画像 {n}枚', { n: media.length }) : '', status.poll ? t('アンケート') : ''].filter(Boolean).join(' · ')}</Text>
+          )}
+          {!bodyHidden && status.poll && <PollView poll={status.poll} colors={colors} />}
           <QuoteBox status={status} colors={colors} />
           {shown.length > 0 && (
             <View style={styles.chips}>
@@ -380,7 +422,23 @@ export const StatusCard = memo(function StatusCard({ status: wrapper, colors, on
           {detail && (
             <Text style={{ color: colors.muted, fontSize: 13 }}>
               {fullTime(status.created_at)}
-              {`  ·  ${t('ブースト {n}', { n: status.reblogs_count })}  ·  ${t('お気に入り {n}', { n: status.favourites_count })}${status.quotes_count ? `  ·  ${t('引用 {n}', { n: status.quotes_count })}` : ''}`}
+              {'  ·  '}
+              <Text onPress={() => router.push({ pathname: '/people', params: { kind: 'reblogged', id: status.id } })} style={{ textDecorationLine: 'underline' }}>
+                {t('ブースト {n}', { n: status.reblogs_count })}
+              </Text>
+              {'  ·  '}
+              <Text onPress={() => router.push({ pathname: '/people', params: { kind: 'favourited', id: status.id } })} style={{ textDecorationLine: 'underline' }}>
+                {t('お気に入り {n}', { n: status.favourites_count })}
+              </Text>
+              {status.quotes_count ? `  ·  ${t('引用 {n}', { n: status.quotes_count })}` : ''}
+              {status.edited_at ? (
+                <>
+                  {'  ·  '}
+                  <Text onPress={() => router.push({ pathname: '/history', params: { id: status.id } })} style={{ color: colors.accentText }}>
+                    {t('編集履歴')}
+                  </Text>
+                </>
+              ) : null}
             </Text>
           )}
           <View style={styles.actions}>
@@ -425,6 +483,8 @@ const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 23 },
   mediaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   media: { height: 140, borderRadius: 12 },
+  cwRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cwBtn: { height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: 1, justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   sensitive: { borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.25)' },
   sensitivePill: { alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },

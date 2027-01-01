@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Announcements } from '@/components/Announcements';
 import { ComposeButton } from '@/components/ComposeButton';
 import { ReactionPicker } from '@/components/ReactionPicker';
 import { ServerRings } from '@/components/ServerRings';
@@ -265,6 +266,7 @@ export default function Home() {
           <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
         ) : (
           <FlatList
+            ListHeaderComponent={feed === 'home' ? <Announcements client={client} colors={colors} /> : undefined}
             ref={listRef}
             data={settings.showBoosts ? statuses : statuses.filter((s) => !s.reblog)}
             keyExtractor={(s) => s.id}

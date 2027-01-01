@@ -33,6 +33,10 @@ function RootStack() {
           <Stack.Screen name="report" />
           <Stack.Screen name="notification-requests" />
           <Stack.Screen name="share" options={{ animation: 'none' }} />
+          <Stack.Screen name="people" />
+          <Stack.Screen name="history" />
+          <Stack.Screen name="me/edit-profile" />
+          <Stack.Screen name="me/conversations" />
           <Stack.Screen name="me/bookmarks" />
           <Stack.Screen name="me/favourites" />
           <Stack.Screen name="me/lists" />

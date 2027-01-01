@@ -155,6 +155,9 @@ export default function SettingsScreen() {
       )}
 
       <Group title={t('マイページ')} colors={colors}>
+        {current && <Link label={t('プロフィールを編集')} onPress={() => router.push('/me/edit-profile')} colors={colors} />}
+        <Link label={t('ダイレクトメッセージ')} onPress={() => router.push('/me/conversations')} colors={colors} />
+        <Link label={t('フォローリクエスト')} onPress={() => router.push({ pathname: '/people', params: { kind: 'requests' } })} colors={colors} />
         <Link label={t('ブックマーク')} onPress={() => router.push('/me/bookmarks')} colors={colors} />
         <Link label={t('お気に入り')} onPress={() => router.push('/me/favourites')} colors={colors} />
         <Link label={t('リスト')} onPress={() => router.push('/me/lists')} colors={colors} />
@@ -195,6 +198,7 @@ export default function SettingsScreen() {
 
       <Group title={t('タイムライン')} colors={colors}>
         <Toggle label={t('自動で更新')} hint={t('新しい投稿が流れてきます。読んでいる途中は「新しい投稿」で知らせます')} value={settings.autoRefresh} onChange={set('autoRefresh')} colors={colors} />
+        <Toggle label={t('CW(注意書き)付きの投稿を最初から開く')} value={settings.expandSpoilers} onChange={set('expandSpoilers')} colors={colors} />
         <Toggle label={t('読んだ位置をほかの端末と合わせる')} hint={t('ホームでどこまで読んだかをサーバーに保存し、Web 版やほかのアプリと同じ場所から読めるようにします')} value={settings.syncReadPosition} onChange={set('syncReadPosition')} colors={colors} />
         <Toggle label={t('ブーストを表示')} value={settings.showBoosts} onChange={set('showBoosts')} colors={colors} />
         <Toggle label={t('Misskey のリアクションを表示')} hint={t('絵文字ごとの数を投稿の下に出します')} value={settings.showReactions} onChange={set('showReactions')} colors={colors} />

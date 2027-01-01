@@ -1,13 +1,11 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountMenu } from '@/components/AccountMenu';
 import { ComposeButton } from '@/components/ComposeButton';
-import { ExternalIcon } from '@/components/ExternalIcon';
 import { showMedia } from '@/components/MediaViewer';
 import { EmojiText, RichText } from '@/components/RichText';
 import { lang, t } from '@/lib/i18n';
@@ -48,7 +46,11 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const isMe = current?.id === id;
-  const update = useCallback((sid: string, fn: (s: Status) => Status) => setStatuses((list) => list?.map((s) => patchStatus(s, sid, fn)) ?? null), []);
+  const [pinned, setPinned] = useState<Status[]>([]);
+  const update = useCallback((sid: string, fn: (s: Status) => Status) => {
+    setStatuses((list) => list?.map((s) => patchStatus(s, sid, fn)) ?? null);
+    setPinned((list) => list.map((s) => patchStatus(s, sid, fn)));
+  }, []);
   const actions = useStatusActions(client, update);
 
   useEffect(() => {
@@ -67,6 +69,9 @@ export default function Profile() {
     if (!client || !id) return;
     setStatuses(null);
     client.accountStatuses(id, params(kind)).then(setStatuses).catch(() => setStatuses([]));
+    // Pinned posts go first on the posts tab
+    if (kind === 'posts') client.pinnedStatuses(id).then((p) => setPinned(p.map((x) => ({ ...x, pinned: true })))).catch(() => setPinned([]));
+    else setPinned([]);
   }, [client, id, kind]);
 
   const loadMore = async () => {
@@ -112,11 +117,8 @@ export default function Profile() {
             <Image source={account.avatar_static} style={[styles.avatar, { borderColor: colors.bg }]} />
           </Pressable>
           {isMe ? (
-            <Pressable onPress={() => WebBrowser.openBrowserAsync(`https://${current!.domain}/settings/profile`)} style={[styles.btn, { borderColor: colors.line }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{t('プロフィールを編集')}</Text>
-                <ExternalIcon color={colors.muted} size={15} />
-              </View>
+            <Pressable onPress={() => router.push('/me/edit-profile')} style={[styles.btn, { borderColor: colors.line }]}>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>{t('プロフィールを編集')}</Text>
             </Pressable>
           ) : rel ? (
             <Pressable onPress={() => toggleFollow()} disabled={busy} style={[styles.btn, filled ? { backgroundColor: colors.accent, borderColor: colors.accent } : { borderColor: colors.line }]}>
@@ -151,10 +153,10 @@ export default function Profile() {
           <Text style={{ color: colors.muted }}>
             <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.statuses_count)}</Text> {t('投稿')}
           </Text>
-          <Text style={{ color: colors.muted }}>
+          <Text style={{ color: colors.muted }} onPress={() => (tap(), router.push({ pathname: '/people', params: { kind: 'following', id } }))} accessibilityRole="button">
             <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.following_count)}</Text> {t('フォロー#count')}
           </Text>
-          <Text style={{ color: colors.muted }}>
+          <Text style={{ color: colors.muted }} onPress={() => (tap(), router.push({ pathname: '/people', params: { kind: 'followers', id } }))} accessibilityRole="button">
             <Text style={{ color: colors.text, fontWeight: '700' }}>{count(account.followers_count)}</Text> {t('フォロワー')}
           </Text>
         </View>
@@ -166,6 +168,9 @@ export default function Profile() {
           </Pressable>
         ))}
       </View>
+      {pinned.map((p) => (
+        <StatusCard key={`pin-${p.id}`} status={p} colors={colors} onFavourite={actions.favourite} onBoost={actions.boost} onBookmark={actions.bookmark} onLongPress={setPicking} />
+      ))}
       {!statuses && <ActivityIndicator style={{ marginTop: 30 }} color={colors.accent} />}
     </View>
   ) : undefined;

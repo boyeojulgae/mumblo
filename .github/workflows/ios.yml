@@ -53,6 +53,7 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Mumblo.app Payload/
+          echo "App extensions in the app:"; ls Payload/Mumblo.app/PlugIns 2>/dev/null || echo "(none)"
           zip -qry Mumblo.ipa Payload
           ls -lh Mumblo.ipa
 
