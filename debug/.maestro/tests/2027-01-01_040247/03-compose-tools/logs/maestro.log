@@ -1,0 +1,34 @@
+04:03:53.824 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+04:03:53.837 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+04:03:54.090 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+04:03:54.091 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+04:03:54.092 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "xyz.pulpunte-chinpun.mumblo" with clear state RUNNING
+04:03:54.101 [ INFO] maestro.Maestro.clearAppState$lambda$9: Clearing app state xyz.pulpunte-chinpun.mumblo
+04:04:25.279 [ INFO] maestro.Maestro.launchApp$lambda$6: Launching app xyz.pulpunte-chinpun.mumblo
+04:04:25.287 [ INFO] maestro.Maestro.launchApp$lambda$6: Stopping xyz.pulpunte-chinpun.mumblo app during launch
+04:04:28.428 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "xyz.pulpunte-chinpun.mumblo" with clear state COMPLETED
+04:04:28.494 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Notifications" is visible RUNNING
+04:05:14.416 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Notifications" is visible COMPLETED
+04:05:14.789 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Post" RUNNING
+04:05:16.283 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Post, title=, value=, text=, hintText=, resource-id=, bounds=[362,753][422,813], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=362, y=753, width=60, height=60))
+04:05:17.293 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+04:05:17.343 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (392, 783) using hierarchy based logic for wait
+04:05:17.660 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+04:05:17.660 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:05:25.486 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+04:05:25.490 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Post" COMPLETED
+04:05:25.491 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+04:05:25.513 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+04:05:25.516 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+04:05:25.516 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:05:25.928 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+04:05:25.928 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:05:27.489 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+04:05:27.490 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text @${ACCT2_USER} Mumblo e2e image ${RUN} RUNNING
+04:05:29.433 [ INFO] maestro.Maestro.inputText: Inputting text: @test Mumblo e2e image 033837
+04:05:36.520 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text @${ACCT2_USER} Mumblo e2e image ${RUN} COMPLETED
+04:05:36.528 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Attach test image" RUNNING
+04:05:54.610 [ERROR] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandFailed: Element not found: Text matching regex: Attach test image
+04:05:57.309 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+04:05:57.311 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+04:05:57.575 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Attach test image" FAILED

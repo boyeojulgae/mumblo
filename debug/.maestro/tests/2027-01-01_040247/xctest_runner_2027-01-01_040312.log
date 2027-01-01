@@ -1,0 +1,227 @@
+2027-01-01 04:03:22.522 xcodebuild[41484:112379] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2027-01-01 04:03:22.583 xcodebuild[41484:112379] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:20185151-E8A6-4B57-9FE6-C348195A2EB0, OS:26.2027-01-01 04:03:39.967823+0000 maestro-driver-iosUITests-Runner[42198:114249] [Default] Running tests...
+2027-01-01 04:03:40.606241+0000 maestro-driver-iosUITests-Runner[42198:114249] snapshotKeyHonorModalViews configured to value: (null)
+objc[42198]: Class UIAccessibilityLoaderWebShared ** BUILD INTERRUPTED **
+Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x107480310) and /Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1071c0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2027-01-01 04:03:49.258.
+Test Suite 'maestro-driver-iosUITests.xctest' started at 2027-01-01 04:03:49.260.
+Test Suite 'SwipeRouteHandlerV2ClassificationTests' started at 2027-01-01 04:03:49.260.
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testClassifiedTimeoutPreservesTheRealMessage]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.262
+    t =     0.00s Set Up
+    t =     0.01s Tear Down
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testClassifiedTimeoutPreservesTheRealMessage]' passed (0.007 seconds).
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testMainThreadBusyIsClassifiedAsTimeout]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.270
+    t =     0.00s Set Up
+    t =     0.01s Tear Down
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testMainThreadBusyIsClassifiedAsTimeout]' passed (0.007 seconds).
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testTimeoutMessageWithWrongDomainStaysInternal]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.277
+    t =     0.00s Set Up
+    t =     0.00s Tear Down
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testTimeoutMessageWithWrongDomainStaysInternal]' passed (0.004 seconds).
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testUIQueryTimeoutIsClassifiedAsTimeout]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.282
+    t =     0.00s Set Up
+    t =     0.01s Tear Down
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testUIQueryTimeoutIsClassifiedAsTimeout]' passed (0.009 seconds).
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testUnrelatedXCTFutureErrorStaysInternal]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.293
+    t =     0.01s Set Up
+    t =     0.01s Tear Down
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testUnrelatedXCTFutureErrorStaysInternal]' passed (0.009 seconds).
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testXCTFutureCode1000WithUnrelatedMessageStaysInternal]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.300
+    t =     0.00s Set Up
+    t =     0.00s Tear Down
+Test Case '-[maestro_driver_iosUITests.SwipeRouteHandlerV2ClassificationTests testXCTFutureCode1000WithUnrelatedMessageStaysInternal]' passed (0.003 seconds).
+Test Suite 'SwipeRouteHandlerV2ClassificationTests' passed at 2027-01-01 04:03:49.303.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.038 (0.043) seconds
+Test Suite 'maestro_driver_iosUITests' started at 2027-01-01 04:03:49.429.
+    t =      nans Suite Set Up
+Test Case '-[maestro_driver_iosUITests.maestro_driver_iosUITests testHttpServer]' started.
+    t =     0.00s Start Test at 2027-01-01 04:03:49.430
+    t =     0.00s Set Up
+2027-01-01 04:03:49.432500+0000 maestro-driver-iosUITests-Runner[42198:114636] [maestro_driver_iosUITests] Will start HTTP server
+2027-01-01 04:03:49.649577+0000 maestro-driver-iosUITests-Runner[42198:114642] [FlyingFox] starting server 127.0.0.1:50609
+2027-01-01 04:03:49.810780+0000 maestro-driver-iosUITests-Runner[42198:114642] [FlyingFox] <127.0.0.1> open connection
+2027-01-01 04:03:49.837581+0000 maestro-driver-iosUITests-Runner[42198:114636] [FlyingFox] <127.0.0.1> request: GET /status
+2027-01-01 04:03:50.653707+0000 maestro-driver-iosUITests-Runner[42198:114636] [FlyingFox] <127.0.0.1> open connection
+2027-01-01 04:03:50.659511+0000 maestro-driver-iosUITests-Runner[42198:114636] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =     1.23s Getting device orientation
+2027-01-01 04:03:50.822552+0000 maestro-driver-iosUITests-Runner[42198:114249] Using singleton test manager
+2027-01-01 04:03:50.823525+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["com.apple.springboard"]
+    t =     1.39s Getting device orientation
+    t =     1.40s Find the Application 'com.apple.springboard'
+2027-01-01 04:03:51.234988+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:04:25.221916+0000 maestro-driver-iosUITests-Runner[42198:114634] [FlyingFox] <127.0.0.1> request: POST /setPermissions
+2027-01-01 04:04:25.294606+0000 maestro-driver-iosUITests-Runner[42198:114634] [FlyingFox] <127.0.0.1> request: POST /terminateApp
+2027-01-01 04:04:25.298613+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] Terminating app xyz.pulpunte-chinpun.mumblo
+    t =    35.88s Terminate xyz.pulpunte-chinpun.mumblo:0
+2027-01-01 04:04:25.314580+0000 maestro-driver-iosUITests-Runner[42198:114249] [End] Terminating app xyz.pulpunte-chinpun.mumblo
+2027-01-01 04:04:29.338521+0000 maestro-driver-iosUITests-Runner[42198:115876] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =    39.91s Getting device orientation
+2027-01-01 04:04:29.353085+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =    39.92s Getting device orientation
+    t =    39.93s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:04:38.023968+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:04:38.455958+0000 maestro-driver-iosUITests-Runner[42198:115876] [FlyingFox] <127.0.0.1> request: POST /viewHierarchy
+2027-01-01 04:04:41.159458+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+2027-01-01 04:04:41.165441+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo'
+    t =    51.74s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:04:41.224420+0000 maestro-driver-iosUITests-Runner[42198:114249] Foreground app is not springboard skipping auto tapping on permissions
+2027-01-01 04:04:41.225478+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch status bar hierarchy - start
+    t =    51.80s Checking existence of `StatusBar (First Match)`
+    t =    53.31s Get all elements bound by index for: Descendants matching type StatusBar
+    t =    66.15s Find the StatusBar (Element at index 0)
+    t =    66.22s Find the StatusBar (Element at index 1)
+2027-01-01 04:04:55.702313+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch status bar hierarchy - duration 14.476027011871338
+2027-01-01 04:04:55.702720+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch Safari WebView hierarchy - start
+2027-01-01 04:04:55.707933+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch Safari WebView hierarchy - duration 0.005178928375244141
+2027-01-01 04:04:55.708039+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch hosted extension hierarchy - start
+2027-01-01 04:04:55.712858+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch hosted extension hierarchy - duration 0.004746079444885254
+    t =    66.28s Find the Application 'com.apple.springboard'
+2027-01-01 04:04:55.750245+0000 maestro-driver-iosUITests-Runner[42198:114249] [Done] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo' 
+2027-01-01 04:04:55.967679+0000 maestro-driver-iosUITests-Runner[42198:114642] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =    66.54s Getting device orientation
+2027-01-01 04:04:55.979399+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =    66.55s Getting device orientation
+2027-01-01 04:04:55.983858+0000 maestro-driver-iosUITests-Runner[42198:114249] Returning cached screen size
+2027-01-01 04:04:55.984009+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:04:55.986903+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: POST /viewHierarchy
+2027-01-01 04:04:55.990925+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+2027-01-01 04:04:55.991518+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo'
+    t =    66.56s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:05:13.544721+0000 maestro-driver-iosUITests-Runner[42198:114249] Foreground app is not springboard skipping auto tapping on permissions
+2027-01-01 04:05:13.545291+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch status bar hierarchy - start
+    t =    84.12s Checking existence of `StatusBar (First Match)`
+    t =    84.18s Get all elements bound by index for: Descendants matching type StatusBar
+    t =    84.25s Find the StatusBar (Element at index 0)
+    t =    84.36s Find the StatusBar (Element at index 1)
+2027-01-01 04:05:13.900408+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch status bar hierarchy - duration 0.35435402393341064
+2027-01-01 04:05:13.901811+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch Safari WebView hierarchy - start
+2027-01-01 04:05:13.904254+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch Safari WebView hierarchy - duration 0.0023789405822753906
+2027-01-01 04:05:13.904403+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch hosted extension hierarchy - start
+2027-01-01 04:05:13.907970+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch hosted extension hierarchy - duration 0.003448963165283203
+    t =    84.48s Find the Application 'com.apple.springboard'
+2027-01-01 04:05:13.959450+0000 maestro-driver-iosUITests-Runner[42198:114249] [Done] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo' 
+2027-01-01 04:05:14.943926+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =    85.51s Getting device orientation
+2027-01-01 04:05:14.965491+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =    85.54s Getting device orientation
+2027-01-01 04:05:14.968071+0000 maestro-driver-iosUITests-Runner[42198:114249] Returning cached screen size
+2027-01-01 04:05:14.968224+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:05:14.982786+0000 maestro-driver-iosUITests-Runner[42198:114634] [FlyingFox] <127.0.0.1> request: POST /viewHierarchy
+2027-01-01 04:05:14.990133+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+2027-01-01 04:05:14.991996+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo'
+    t =    85.56s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:05:15.057161+0000 maestro-driver-iosUITests-Runner[42198:114249] Foreground app is not springboard skipping auto tapping on permissions
+2027-01-01 04:05:15.057460+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch status bar hierarchy - start
+    t =    85.63s Checking existence of `StatusBar (First Match)`
+    t =    85.67s Get all elements bound by index for: Descendants matching type StatusBar
+    t =    85.72s Find the StatusBar (Element at index 0)
+    t =    85.78s Find the StatusBar (Element at index 1)
+2027-01-01 04:05:15.310602+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch status bar hierarchy - duration 0.25298309326171875
+2027-01-01 04:05:15.310881+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch Safari WebView hierarchy - start
+2027-01-01 04:05:15.313022+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch Safari WebView hierarchy - duration 0.0019990205764770508
+2027-01-01 04:05:15.313362+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch hosted extension hierarchy - start
+2027-01-01 04:05:15.316833+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch hosted extension hierarchy - duration 0.003327012062072754
+    t =    85.89s Find the Application 'com.apple.springboard'
+2027-01-01 04:05:15.370806+0000 maestro-driver-iosUITests-Runner[42198:114249] [Done] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo' 
+2027-01-01 04:05:16.303645+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: GET /isScreenStatic
+2027-01-01 04:05:17.670021+0000 maestro-driver-iosUITests-Runner[42198:115876] [FlyingFox] <127.0.0.1> request: GET /screenshot
+2027-01-01 04:05:19.080823+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: POST /touch
+2027-01-01 04:05:19.107908+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =    89.68s Getting device orientation
+2027-01-01 04:05:19.112026+0000 maestro-driver-iosUITests-Runner[42198:114249] Returning cached screen size
+    t =    89.68s Getting device orientation
+2027-01-01 04:05:19.114539+0000 maestro-driver-iosUITests-Runner[42198:114249] Tapping 392.0, 783.0
+    t =    89.68s Getting device orientation
+2027-01-01 04:05:24.536753+0000 maestro-driver-iosUITests-Runner[42198:114249] Tapping took 5.391519069671631
+2027-01-01 04:05:25.008211+0000 maestro-driver-iosUITests-Runner[42198:114634] [FlyingFox] <127.0.0.1> request: GET /isScreenStatic
+2027-01-01 04:05:25.518232+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: GET /screenshot
+2027-01-01 04:05:25.930072+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: GET /screenshot
+2027-01-01 04:05:29.445681+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: POST /inputText
+2027-01-01 04:05:33.745148+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =   104.32s Checking existence of `Keyboard (First Match)`
+2027-01-01 04:05:34.117252+0000 maestro-driver-iosUITests-Runner[42198:114249] [TextInputHelper] first character: @
+    t =   104.69s Getting device orientation
+2027-01-01 04:05:34.870589+0000 maestro-driver-iosUITests-Runner[42198:114249] [TextInputHelper] remaining text: test Mumblo e2e image 033837
+    t =   105.44s Getting device orientation
+2027-01-01 04:05:35.988888+0000 maestro-driver-iosUITests-Runner[42198:114249] [InputTextRouteHandler] Text input duration took 6.524086
+2027-01-01 04:05:36.013290+0000 maestro-driver-iosUITests-Runner[42198:115876] [FlyingFox] <127.0.0.1> request: GET /isScreenStatic
+2027-01-01 04:05:36.535486+0000 maestro-driver-iosUITests-Runner[42198:115876] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =   107.11s Getting device orientation
+2027-01-01 04:05:36.541092+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =   107.11s Getting device orientation
+2027-01-01 04:05:36.545157+0000 maestro-driver-iosUITests-Runner[42198:114249] Returning cached screen size
+2027-01-01 04:05:36.545587+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:05:36.554134+0000 maestro-driver-iosUITests-Runner[42198:114639] [FlyingFox] <127.0.0.1> request: POST /viewHierarchy
+2027-01-01 04:05:36.560345+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+2027-01-01 04:05:36.561731+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo'
+    t =   107.13s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:05:52.628049+0000 maestro-driver-iosUITests-Runner[42198:114249] Foreground app is not springboard skipping auto tapping on permissions
+2027-01-01 04:05:52.628892+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch status bar hierarchy - start
+    t =   123.20s Checking existence of `StatusBar (First Match)`
+    t =   123.24s Get all elements bound by index for: Descendants matching type StatusBar
+    t =   123.32s Find the StatusBar (Element at index 0)
+    t =   123.72s Find the StatusBar (Element at index 1)
+2027-01-01 04:05:53.368512+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch status bar hierarchy - duration 0.7390849590301514
+2027-01-01 04:05:53.369816+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch Safari WebView hierarchy - start
+2027-01-01 04:05:53.376499+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch Safari WebView hierarchy - duration 0.006717085838317871
+2027-01-01 04:05:53.384254+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch hosted extension hierarchy - start
+2027-01-01 04:05:53.389801+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch hosted extension hierarchy - duration 0.005656003952026367
+    t =   123.96s Find the Application 'com.apple.springboard'
+2027-01-01 04:05:53.555731+0000 maestro-driver-iosUITests-Runner[42198:114249] [Done] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo' 
+2027-01-01 04:05:54.035630+0000 maestro-driver-iosUITests-Runner[42198:114642] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =   124.61s Getting device orientation
+2027-01-01 04:05:54.106028+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =   124.68s Getting device orientation
+2027-01-01 04:05:54.111178+0000 maestro-driver-iosUITests-Runner[42198:114249] Returning cached screen size
+2027-01-01 04:05:54.112134+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:05:54.137169+0000 maestro-driver-iosUITests-Runner[42198:128345] [FlyingFox] <127.0.0.1> request: POST /viewHierarchy
+2027-01-01 04:05:54.143393+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+2027-01-01 04:05:54.144001+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo'
+    t =   124.71s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:05:54.193012+0000 maestro-driver-iosUITests-Runner[42198:114249] Foreground app is not springboard skipping auto tapping on permissions
+2027-01-01 04:05:54.193265+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch status bar hierarchy - start
+    t =   124.76s Checking existence of `StatusBar (First Match)`
+    t =   124.79s Get all elements bound by index for: Descendants matching type StatusBar
+    t =   124.87s Find the StatusBar (Element at index 0)
+    t =   124.91s Find the StatusBar (Element at index 1)
+2027-01-01 04:05:54.390261+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch status bar hierarchy - duration 0.1969360113143921
+2027-01-01 04:05:54.391817+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch Safari WebView hierarchy - start
+2027-01-01 04:05:54.393008+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch Safari WebView hierarchy - duration 0.001150965690612793
+2027-01-01 04:05:54.394230+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch hosted extension hierarchy - start
+2027-01-01 04:05:54.396457+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch hosted extension hierarchy - duration 0.002173900604248047
+    t =   124.97s Find the Application 'com.apple.springboard'
+2027-01-01 04:05:54.431229+0000 maestro-driver-iosUITests-Runner[42198:114249] [Done] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo' 
+2027-01-01 04:05:54.801447+0000 maestro-driver-iosUITests-Runner[42198:128345] [FlyingFox] <127.0.0.1> request: POST /deviceInfo
+    t =   125.37s Getting device orientation
+2027-01-01 04:05:54.808292+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+    t =   125.38s Getting device orientation
+2027-01-01 04:05:54.810101+0000 maestro-driver-iosUITests-Runner[42198:114249] Returning cached screen size
+2027-01-01 04:05:54.810254+0000 maestro-driver-iosUITests-Runner[42198:114249] Device orientation is 1
+2027-01-01 04:05:54.815568+0000 maestro-driver-iosUITests-Runner[42198:115876] [FlyingFox] <127.0.0.1> request: POST /viewHierarchy
+2027-01-01 04:05:54.819002+0000 maestro-driver-iosUITests-Runner[42198:114249] Detected running apps: ["xyz.pulpunte-chinpun.mumblo"]
+2027-01-01 04:05:54.819973+0000 maestro-driver-iosUITests-Runner[42198:114249] [Start] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo'
+    t =   125.39s Find the Application 'xyz.pulpunte-chinpun.mumblo'
+2027-01-01 04:05:54.876172+0000 maestro-driver-iosUITests-Runner[42198:114249] Foreground app is not springboard skipping auto tapping on permissions
+2027-01-01 04:05:54.876268+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch status bar hierarchy - start
+    t =   125.45s Checking existence of `StatusBar (First Match)`
+    t =   125.46s Get all elements bound by index for: Descendants matching type StatusBar
+    t =   125.50s Find the StatusBar (Element at index 0)
+    t =   125.54s Find the StatusBar (Element at index 1)
+2027-01-01 04:05:55.031629+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch status bar hierarchy - duration 0.15530693531036377
+2027-01-01 04:05:55.031866+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch Safari WebView hierarchy - start
+2027-01-01 04:05:55.032626+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch Safari WebView hierarchy - duration 0.0007320642471313477
+2027-01-01 04:05:55.032806+0000 maestro-driver-iosUITests-Runner[42198:114249] [ViewHierarchyHandler] Fetch hosted extension hierarchy - start
+2027-01-01 04:05:55.033801+0000 maestro-driver-iosUITests-Runner[42198:114249] Fetch hosted extension hierarchy - duration 0.0009540319442749023
+    t =   125.60s Find the Application 'com.apple.springboard'
+2027-01-01 04:05:55.092902+0000 maestro-driver-iosUITests-Runner[42198:114249] [Done] View hierarchy snapshot for Application 'xyz.pulpunte-chinpun.mumblo' 
+2027-01-01 04:05:57.313862+0000 maestro-driver-iosUITests-Runner[42198:114634] [FlyingFox] <127.0.0.1> request: GET /screenshot
+2027-01-01 04:06:11.790178+0000 maestro-driver-iosUITests-Runner[42198:128350] [FlyingFox] <127.0.0.1> request: GET /status

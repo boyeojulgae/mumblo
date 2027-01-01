@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 Pro Max - iOS 26.4 - 20185151-E8A6-4B57-9FE6-C348195A2EB0" tests="1" failures="1" time="141.33" timestamp="2027-01-01T04:03:50">
+    <testcase id="03-compose-tools" name="03-compose-tools" classname="03-compose-tools" file="/Users/runner/work/mumblo/mumblo/.maestro/03-compose-tools.yaml" time="140.993" timestamp="2027-01-01T04:03:50" status="ERROR">
+      <failure>Element not found: Text matching regex: Attach test image</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
