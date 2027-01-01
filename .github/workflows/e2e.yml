@@ -88,19 +88,7 @@ jobs:
         env:
           T1: ${{ secrets.MUMBLO_TEST_TOKEN }}
           T2: ${{ secrets.MUMBLO_TEST_TOKEN_2 }}
-        run: |
-          for T in "$T1" "$T2"; do
-            id=$(curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/verify_credentials" | jq -r .id)
-            curl -fsS -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/accounts/$id/statuses?limit=40" \
-              | jq -r --arg s "$RUN_START" '.[] | select(.created_at >= $s) | .id' \
-              | while read sid; do curl -fsS -X DELETE -H "Authorization: Bearer $T" "https://$TEST_DOMAIN/api/v1/statuses/$sid" > /dev/null && echo "deleted $sid"; done
-          done
-          # Undo any follows between the test accounts
-          for pair in "$T1 ${ACCT2%@*}" "$T2 ${ACCT1%@*}"; do
-            set -- $pair
-            oid=$(curl -fsS -H "Authorization: Bearer $1" "https://$TEST_DOMAIN/api/v1/accounts/lookup?acct=$2" | jq -r .id)
-            curl -fsS -X POST -H "Authorization: Bearer $1" "https://$TEST_DOMAIN/api/v1/accounts/$oid/unfollow" > /dev/null && echo "unfollowed $2"
-          done
+        run: bash .github/scripts/cleanup-test-posts.sh
       - name: Keep the screenshots on a branch
         if: always()
         run: |

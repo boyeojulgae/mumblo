@@ -1,0 +1,23 @@
+# Clean up after the E2E tests by hand, e.g. when the server's rate limit left some test posts behind.
+name: E2E cleanup (test accounts)
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Delete test posts created since this ISO time (empty = last 3 days)'
+        required: false
+        default: ''
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TEST_DOMAIN: pulpunte-chinpun.xyz
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete the test posts and undo follows
+        env:
+          T1: ${{ secrets.MUMBLO_TEST_TOKEN }}
+          T2: ${{ secrets.MUMBLO_TEST_TOKEN_2 }}
+          SINCE: ${{ inputs.since }}
+        run: bash .github/scripts/cleanup-test-posts.sh
